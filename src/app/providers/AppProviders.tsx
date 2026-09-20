@@ -9,6 +9,7 @@ import {
   AppSettingsProvider,
   useAppSettings,
 } from "./AppSettingsContext";
+import { SnackbarProvider } from "./SnackbarContext";
 import { createAppTheme } from "../theme/theme";
 
 interface AppProvidersProps {
@@ -32,7 +33,7 @@ function ThemeManager({ children }: { children: ReactNode }) {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      {children}
+      <SnackbarProvider>{children}</SnackbarProvider>
     </ThemeProvider>
   );
 }

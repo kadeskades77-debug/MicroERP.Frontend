@@ -2,6 +2,7 @@ import AccessTime from "@mui/icons-material/AccessTime";
 import AccountBalance from "@mui/icons-material/AccountBalance";
 import AccountTree from "@mui/icons-material/AccountTree";
 import AdminPanelSettings from "@mui/icons-material/AdminPanelSettings";
+import Assessment from "@mui/icons-material/Assessment";
 import AttachFile from "@mui/icons-material/AttachFile";
 import Balance from "@mui/icons-material/Balance";
 import Business from "@mui/icons-material/Business";
@@ -11,6 +12,7 @@ import CreditCard from "@mui/icons-material/CreditCard";
 import Dashboard from "@mui/icons-material/Dashboard";
 import Description from "@mui/icons-material/Description";
 import EventNote from "@mui/icons-material/EventNote";
+import FileDownload from "@mui/icons-material/FileDownload";
 import History from "@mui/icons-material/History";
 import Inventory from "@mui/icons-material/Inventory";
 import LocalShipping from "@mui/icons-material/LocalShipping";
@@ -22,6 +24,7 @@ import PointOfSale from "@mui/icons-material/PointOfSale";
 import Policy from "@mui/icons-material/Policy";
 import Receipt from "@mui/icons-material/Receipt";
 import ReceiptLong from "@mui/icons-material/ReceiptLong";
+import Schedule from "@mui/icons-material/Schedule";
 import Security from "@mui/icons-material/Security";
 import Settings from "@mui/icons-material/Settings";
 import Shield from "@mui/icons-material/Shield";
@@ -45,6 +48,7 @@ import {
   useMediaQuery,
   useTheme,
 } from "@mui/material";
+import ExpandMore from "@mui/icons-material/ExpandMore";
 import { useState, useMemo } from "react";
 import { Link, useLocation } from "react-router-dom";
 
@@ -75,11 +79,14 @@ const iconMap = {
   Policy,
   Star,
   AccessTime,
+  FileDownload,
+  Assessment,
   Description,
   AttachFile,
   Receipt,
   Payments,
   ReceiptLong,
+  Schedule,
   Inventory,
   Warehouse,
   ShoppingCart,
@@ -121,6 +128,13 @@ export function Sidebar({
     "navSections.administration": false,
   });
 
+  const [expandedParents, setExpandedParents] = useState<Record<string, boolean>>({
+    "navigation.leave": true,
+    "navigation.attendance": true,
+    "attendance.devicesTitle": true,
+    "navigation.reports": true,
+  });
+
   const navConfig = useMemo(() => createNavigationConfig(iconMap), []);
 
   const initials = currentUser?.fullName
@@ -133,14 +147,35 @@ export function Sidebar({
     : "?";
 
   const isActive = (item: NavItem) => {
+    if (item.children && item.children.length > 0) {
+      return item.children.some(
+        (child) =>
+          location.pathname === child.path ||
+          (child.path !== "/" && location.pathname.startsWith(child.path + "/"))
+      );
+    }
     if (item.path === "/employees") {
       return location.pathname.startsWith("/employees");
     }
     return location.pathname === item.path;
   };
 
+  const isChildActive = (child: NavItem) => {
+    if (child.path === "/employees") {
+      return location.pathname.startsWith("/employees");
+    }
+    return location.pathname === child.path;
+  };
+
   const toggleSection = (labelKey: string) => {
     setExpandedSections((prev) => ({
+      ...prev,
+      [labelKey]: !prev[labelKey],
+    }));
+  };
+
+  const toggleParent = (labelKey: string) => {
+    setExpandedParents((prev) => ({
       ...prev,
       [labelKey]: !prev[labelKey],
     }));
@@ -389,87 +424,296 @@ export function Sidebar({
                 }}
               >
                 <List dense disablePadding>
-                  {visibleItems.map((item) => (
-                    <Tooltip
-                      key={item.path}
-                      title={collapsed && !isMobile ? t(item.labelKey) : ""}
-                      placement="right"
-                      arrow
-                    >
-                      <ListItemButton
-                        component={Link}
-                        to={item.path}
-                        disabled={item.disabled}
-                        selected={isActive(item)}
-                        onClick={onMobileClose}
-                        sx={{
-                          borderRadius: 2,
-                          mb: 0.25,
-                          mx: 0.5,
-                          py: 1,
-                          pl: collapsed && !isMobile ? 0 : 2.5,
-                          pr: collapsed && !isMobile ? 0 : 1.5,
-                          justifyContent: collapsed && !isMobile ? "center" : "initial",
-                          minHeight: 38,
-                          "&.Mui-selected": {
-                            backgroundColor: "primary.main",
-                            color: "primary.contrastText",
-                            "&:hover": {
-                              backgroundColor: "primary.dark",
-                            },
-                            "& .MuiListItemIcon-root": {
-                              color: "primary.contrastText",
-                            },
-                            "& .MuiListItemText-primary": {
-                              fontWeight: 600,
-                            },
-                          },
-                          "&:hover": {
-                            backgroundColor: "action.hover",
-                          },
-                          "&.Mui-disabled": {
-                            opacity: 0.5,
-                          },
-                        }}
+                  {visibleItems.map((item) => {
+                    const hasChildren = item.children && item.children.length > 0;
+                    const isParentExpanded = expandedParents[item.labelKey] !== false;
+
+                    if (hasChildren) {
+                      const visibleChildren = item.children!.filter((child) => {
+                        if (!child.permission) return true;
+                        return hasPermission(currentUser?.permissions, child.permission);
+                      });
+
+                      return (
+                        <Box key={item.labelKey}>
+                          <Tooltip
+                            title={collapsed && !isMobile ? t(item.labelKey) : ""}
+                            placement="right"
+                            arrow
+                          >
+                            <ListItemButton
+                              disabled={item.disabled}
+                              selected={isActive(item)}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                if (collapsed && !isMobile) {
+                                  toggleParent(item.labelKey);
+                                } else {
+                                  toggleParent(item.labelKey);
+                                }
+                                onMobileClose();
+                              }}
+                              sx={{
+                                borderRadius: 2,
+                                mb: 0.25,
+                                mx: 0.5,
+                                py: 1,
+                                pl: collapsed && !isMobile ? 0 : 2.5,
+                                pr: collapsed && !isMobile ? 0 : 1.5,
+                                justifyContent: collapsed && !isMobile ? "center" : "initial",
+                                minHeight: 38,
+                                "&.Mui-selected": {
+                                  backgroundColor: "action.hover",
+                                  "&:hover": {
+                                    backgroundColor: "action.hover",
+                                  },
+                                },
+                                "&:hover": {
+                                  backgroundColor: "action.hover",
+                                },
+                                "&.Mui-disabled": {
+                                  opacity: 0.5,
+                                },
+                              }}
+                            >
+                              <ListItemIcon
+                                sx={{
+                                  minWidth: collapsed && !isMobile ? 0 : 36,
+                                  justifyContent: "center",
+                                  color: isActive(item) ? "primary.main" : "text.secondary",
+                                }}
+                              >
+                                <item.icon fontSize="small" />
+                              </ListItemIcon>
+                              {(!collapsed || isMobile) && (
+                                <ListItemText
+                                  primary={t(item.labelKey)}
+                                  slotProps={{
+                                    primary: {
+                                      sx: {
+                                        fontSize: "0.8125rem",
+                                        fontWeight: isActive(item) ? 600 : 400,
+                                        overflow: "hidden",
+                                        textOverflow: "ellipsis",
+                                        whiteSpace: "nowrap",
+                                      },
+                                    },
+                                  }}
+                                />
+                              )}
+                              {(!collapsed || isMobile) && (
+                                <Box
+                                  sx={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: 0.5,
+                                  }}
+                                >
+                                  {item.disabled && (
+                                    <Typography
+                                      variant="caption"
+                                      sx={{
+                                        color: "text.secondary",
+                                        fontSize: "0.625rem",
+                                        bgcolor: "action.hover",
+                                        px: 0.75,
+                                        py: 0.25,
+                                        borderRadius: 1,
+                                        flexShrink: 0,
+                                      }}
+                                    >
+                                      {t("common.comingSoon")}
+                                    </Typography>
+                                  )}
+                                  <ExpandMore
+                                    sx={{
+                                      fontSize: "1rem",
+                                      color: "text.secondary",
+                                      transform: isParentExpanded ? "rotate(0deg)" : "rotate(-90deg)",
+                                      transition: "transform 0.2s",
+                                    }}
+                                  />
+                                </Box>
+                              )}
+                            </ListItemButton>
+                          </Tooltip>
+
+                          <Collapse in={isParentExpanded} timeout={200}>
+                            <List dense disablePadding>
+                              {visibleChildren.map((child) => (
+                                <Tooltip
+                                  key={child.path}
+                                  title={collapsed && !isMobile ? t(child.labelKey) : ""}
+                                  placement="right"
+                                  arrow
+                                >
+                                  <ListItemButton
+                                    component={Link}
+                                    to={child.path}
+                                    disabled={child.disabled}
+                                    selected={isChildActive(child)}
+                                    onClick={onMobileClose}
+                                    sx={{
+                                      borderRadius: 2,
+                                      mb: 0.25,
+                                      mx: 0.5,
+                                      py: 0.75,
+                                      pl: collapsed && !isMobile ? 0 : 4.5,
+                                      pr: collapsed && !isMobile ? 0 : 1.5,
+                                      justifyContent: collapsed && !isMobile ? "center" : "initial",
+                                      minHeight: 34,
+                                      "&.Mui-selected": {
+                                        backgroundColor: "primary.main",
+                                        color: "primary.contrastText",
+                                        "&:hover": {
+                                          backgroundColor: "primary.dark",
+                                        },
+                                        "& .MuiListItemIcon-root": {
+                                          color: "primary.contrastText",
+                                        },
+                                        "& .MuiListItemText-primary": {
+                                          fontWeight: 600,
+                                        },
+                                      },
+                                      "&:hover": {
+                                        backgroundColor: "action.hover",
+                                      },
+                                      "&.Mui-disabled": {
+                                        opacity: 0.5,
+                                      },
+                                    }}
+                                  >
+                                    <ListItemIcon
+                                      sx={{
+                                        minWidth: collapsed && !isMobile ? 0 : 28,
+                                        justifyContent: "center",
+                                        color: "text.secondary",
+                                      }}
+                                    >
+                                      <child.icon fontSize="small" />
+                                    </ListItemIcon>
+                                    {(!collapsed || isMobile) && (
+                                      <ListItemText
+                                        primary={t(child.labelKey)}
+                                        slotProps={{
+                                          primary: {
+                                            sx: {
+                                              fontSize: "0.8125rem",
+                                              overflow: "hidden",
+                                              textOverflow: "ellipsis",
+                                              whiteSpace: "nowrap",
+                                            },
+                                          },
+                                        }}
+                                      />
+                                    )}
+                                    {(!collapsed || isMobile) && child.disabled && (
+                                      <Typography
+                                        variant="caption"
+                                        sx={{
+                                          color: "text.secondary",
+                                          fontSize: "0.625rem",
+                                          bgcolor: "action.hover",
+                                          px: 0.75,
+                                          py: 0.25,
+                                          borderRadius: 1,
+                                          flexShrink: 0,
+                                        }}
+                                      >
+                                        {t("common.comingSoon")}
+                                      </Typography>
+                                    )}
+                                  </ListItemButton>
+                                </Tooltip>
+                              ))}
+                            </List>
+                          </Collapse>
+                        </Box>
+                      );
+                    }
+
+                    return (
+                      <Tooltip
+                        key={item.path}
+                        title={collapsed && !isMobile ? t(item.labelKey) : ""}
+                        placement="right"
+                        arrow
                       >
-                        <ListItemIcon
+                        <ListItemButton
+                          component={Link}
+                          to={item.path}
+                          disabled={item.disabled}
+                          selected={isActive(item)}
+                          onClick={onMobileClose}
                           sx={{
-                            minWidth: collapsed && !isMobile ? 0 : 36,
-                            justifyContent: "center",
-                            color: "text.secondary",
+                            borderRadius: 2,
+                            mb: 0.25,
+                            mx: 0.5,
+                            py: 1,
+                            pl: collapsed && !isMobile ? 0 : 2.5,
+                            pr: collapsed && !isMobile ? 0 : 1.5,
+                            justifyContent: collapsed && !isMobile ? "center" : "initial",
+                            minHeight: 38,
+                            "&.Mui-selected": {
+                              backgroundColor: "primary.main",
+                              color: "primary.contrastText",
+                              "&:hover": {
+                                backgroundColor: "primary.dark",
+                              },
+                              "& .MuiListItemIcon-root": {
+                                color: "primary.contrastText",
+                              },
+                              "& .MuiListItemText-primary": {
+                                fontWeight: 600,
+                              },
+                            },
+                            "&:hover": {
+                              backgroundColor: "action.hover",
+                            },
+                            "&.Mui-disabled": {
+                              opacity: 0.5,
+                            },
                           }}
                         >
-                          <item.icon fontSize="small" />
-                        </ListItemIcon>
-                        {(!collapsed || isMobile) && (
-                          <ListItemText
-                            primary={t(item.labelKey)}
-                            slotProps={{
-                              primary: {
-                          sx: { fontSize: "0.8125rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
-                              },
-                            }}
-                          />
-                        )}
-                        {(!collapsed || isMobile) && item.disabled && (
-                          <Typography
-                            variant="caption"
+                          <ListItemIcon
                             sx={{
+                              minWidth: collapsed && !isMobile ? 0 : 36,
+                              justifyContent: "center",
                               color: "text.secondary",
-                              fontSize: "0.625rem",
-                              bgcolor: "action.hover",
-                              px: 0.75,
-                              py: 0.25,
-                              borderRadius: 1,
-                              flexShrink: 0,
                             }}
                           >
-                            {t("common.comingSoon")}
-                          </Typography>
-                        )}
-                      </ListItemButton>
-                    </Tooltip>
-                  ))}
+                            <item.icon fontSize="small" />
+                          </ListItemIcon>
+                          {(!collapsed || isMobile) && (
+                            <ListItemText
+                              primary={t(item.labelKey)}
+                              slotProps={{
+                                primary: {
+                                  sx: { fontSize: "0.8125rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+                                },
+                              }}
+                            />
+                          )}
+                          {(!collapsed || isMobile) && item.disabled && (
+                            <Typography
+                              variant="caption"
+                              sx={{
+                                color: "text.secondary",
+                                fontSize: "0.625rem",
+                                bgcolor: "action.hover",
+                                px: 0.75,
+                                py: 0.25,
+                                borderRadius: 1,
+                                flexShrink: 0,
+                              }}
+                            >
+                              {t("common.comingSoon")}
+                            </Typography>
+                          )}
+                        </ListItemButton>
+                      </Tooltip>
+                    );
+                  })}
                 </List>
               </Collapse>
             </Box>

@@ -6,6 +6,7 @@ export interface NavItem {
   permission?: string;
   icon: React.ComponentType<SvgIconProps>;
   disabled?: boolean;
+  children?: NavItem[];
 }
 
 export interface NavSection {
@@ -41,16 +42,15 @@ export function createNavigationConfig(icons: Record<string, React.ComponentType
           },
           {
             labelKey: "navigation.departments",
-            path: "/departments",
+            path: "/admin/departments",
             permission: "HR.Department.View",
             icon: icons.Business,
-            disabled: true,
           },
           {
             labelKey: "navigation.positions",
             path: "/positions",
+            permission: "HR.Employee.View",
             icon: icons.Work,
-            disabled: true,
           },
           {
             labelKey: "navigation.organizationChart",
@@ -64,37 +64,184 @@ export function createNavigationConfig(icons: Record<string, React.ComponentType
         labelKey: "navSections.timeAndLeave",
         items: [
           {
-            labelKey: "navigation.leaveRequests",
+            labelKey: "navigation.leave",
             path: "/leave-requests",
-            permission: "HR.EmployeeLeave.View",
             icon: icons.EventNote,
-            disabled: true,
-          },
-          {
-            labelKey: "navigation.leaveBalances",
-            path: "/leave-balances",
-            permission: "HR.EmployeeLeaveBalance.View",
-            icon: icons.Balance,
-            disabled: true,
-          },
-          {
-            labelKey: "navigation.leavePolicies",
-            path: "/leave-policies",
-            icon: icons.Policy,
-            disabled: true,
-          },
-          {
-            labelKey: "navigation.specialLeave",
-            path: "/special-leave",
-            icon: icons.Star,
-            disabled: true,
+            children: [
+              {
+                labelKey: "navigation.leaveRequests",
+                path: "/leave-requests",
+                permission: "HR.EmployeeLeave.View",
+                icon: icons.EventNote,
+              },
+              {
+                labelKey: "navigation.myLeave",
+                path: "/my-leave-balance",
+                permission: "Leave.MyBalance",
+                icon: icons.Balance,
+              },
+              {
+                labelKey: "navigation.leaveBalances",
+                path: "/leave-balances",
+                permission: "HR.EmployeeLeaveBalance.View",
+                icon: icons.Balance,
+              },
+              {
+                labelKey: "navigation.specialLeave",
+                path: "/special-leave",
+                permission: "HR.EmployeeSpecialLeave.View",
+                icon: icons.Star,
+              },
+            ],
           },
           {
             labelKey: "navigation.attendance",
             path: "/attendance",
             permission: "HR.Attendance.View",
             icon: icons.AccessTime,
-            disabled: true,
+            children: [
+              {
+                labelKey: "navigation.attendanceRecords",
+                path: "/attendance",
+                permission: "HR.Attendance.View",
+                icon: icons.AccessTime,
+              },
+              {
+                labelKey: "navigation.corrections",
+                path: "/attendance/corrections",
+                permission: "HR.AttendanceCorrection.View",
+                icon: icons.Assessment,
+              },
+              {
+                labelKey: "navigation.performance",
+                path: "/attendance/performance",
+                permission: "HR.Attendance.View",
+                icon: icons.Assessment,
+              },
+            ],
+          },
+          {
+            labelKey: "attendance.devicesTitle",
+            path: "/attendance/devices",
+            permission: "HR.Attendance.Device.View",
+            icon: icons.AccessTime,
+            children: [
+              {
+                labelKey: "attendance.receiveLogs.title",
+                path: "/attendance/devices/receive-logs",
+                permission: "HR.Attendance.Device.ReceiveLogs",
+                icon: icons.FileDownload,
+              },
+            ],
+          },
+          {
+            labelKey: "attendance.policiesTitle",
+            path: "/attendance/policies",
+            permission: "HR.Attendance.View",
+            icon: icons.Policy,
+          },
+          {
+            labelKey: "navigation.reports",
+            path: "/attendance/reports",
+            permission: "HR.Attendance.View",
+            icon: icons.Assessment,
+            children: [
+              {
+                labelKey: "navigation.attendanceReport",
+                path: "/attendance/reports/attendance",
+                permission: "HR.Attendance.View",
+                icon: icons.Assessment,
+              },
+              {
+                labelKey: "navigation.topLateAbsent",
+                path: "/attendance/reports/top-employees",
+                permission: "HR.Attendance.View",
+                icon: icons.Assessment,
+              },
+              {
+                labelKey: "navigation.overtimeReport",
+                path: "/attendance/reports/overtime",
+                permission: "HR.Overtime.View",
+                icon: icons.Assessment,
+              },
+              {
+                labelKey: "navigation.leaveReport",
+                path: "/leave-reports",
+                permission: "HR.EmployeeLeave.View",
+                icon: icons.Assessment,
+              },
+              {
+                labelKey: "navigation.leaveBalanceReport",
+                path: "/leave-balance-reports",
+                permission: "HR.EmployeeLeave.View",
+                icon: icons.Balance,
+              },
+              {
+                labelKey: "navigation.specialLeaveReport",
+                path: "/special-leave-reports",
+                permission: "HR.EmployeeSpecialLeave.View",
+                icon: icons.Assessment,
+              },
+            ],
+          },
+          {
+            labelKey: "navigation.leavePolicies",
+            path: "/leave-policies",
+            permission: "HR.LeavePolicy.View",
+            icon: icons.Policy,
+          },
+          {
+            labelKey: "navigation.workSchedules",
+            path: "/work-schedules",
+            permission: "HR.WorkSchedule.View",
+            icon: icons.Schedule,
+          },
+          {
+            labelKey: "navigation.holidays",
+            path: "/holidays",
+            permission: "HR.Holiday.View",
+            icon: icons.EventNote,
+          },
+        ],
+      },
+      {
+        labelKey: "navSections.evaluation",
+        items: [
+          {
+            labelKey: "navigation.myEvaluation",
+            path: "/my-evaluation",
+            permission: "HR.EmployeeEvaluation.SelfEvaluate",
+            icon: icons.Assessment,
+          },
+          {
+            labelKey: "navigation.employeeEvaluations",
+            path: "/employee-evaluations",
+            permission: "HR.EmployeeEvaluation.View",
+            icon: icons.Assessment,
+          },
+          {
+            labelKey: "navigation.evaluationPeriods",
+            path: "/evaluation-periods",
+            permission: "HR.EmployeeEvaluation.View",
+            icon: icons.EventNote,
+          },
+          {
+            labelKey: "navigation.evaluationTemplates",
+            path: "/evaluation-templates",
+            permission: "HR.EmployeeEvaluation.View",
+            icon: icons.Description,
+          },
+          {
+            labelKey: "navigation.bulkEvaluations",
+            path: "/bulk-evaluations",
+            permission: "HR.EmployeeEvaluation.Create",
+            icon: icons.Assessment,
+          },
+          {
+            labelKey: "navigation.evaluationReports",
+            path: "/employee-evaluations/reports",
+            permission: "HR.EmployeeEvaluation.View",
+            icon: icons.Assessment,
           },
         ],
       },
@@ -211,40 +358,30 @@ export function createNavigationConfig(icons: Record<string, React.ComponentType
             path: "/admin/users",
             permission: "Identity.User.View",
             icon: icons.AdminPanelSettings,
-            disabled: true,
           },
           {
             labelKey: "navigation.roles",
             path: "/admin/roles",
             permission: "RolePermission.Role.View",
             icon: icons.Security,
-            disabled: true,
           },
           {
             labelKey: "navigation.permissions",
             path: "/admin/permissions",
             permission: "RolePermission.Permission.View",
             icon: icons.Shield,
-            disabled: true,
           },
           {
             labelKey: "navigation.permissionGroups",
             path: "/admin/permission-groups",
             permission: "RolePermission.PermissionGroup.View",
             icon: icons.Category,
-            disabled: true,
           },
           {
             labelKey: "navigation.auditLogs",
             path: "/admin/audit-logs",
+            permission: "Audit.View",
             icon: icons.History,
-            disabled: true,
-          },
-          {
-            labelKey: "navigation.settings",
-            path: "/admin/settings",
-            icon: icons.Settings,
-            disabled: true,
           },
         ],
       },

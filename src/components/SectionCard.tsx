@@ -29,6 +29,7 @@ export function SectionCard({
         border: 1,
         borderColor: "divider",
         borderRadius: 3,
+        overflow: "hidden",
         ...sx,
       }}
     >
