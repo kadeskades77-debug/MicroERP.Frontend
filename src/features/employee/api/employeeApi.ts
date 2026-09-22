@@ -144,3 +144,37 @@ export async function updateDepartmentEmployeesWorkSchedule(
   );
   return response.data;
 }
+
+export async function getDepartmentLookup(): Promise<ApiResult<LookupDto[]>> {
+  const response = await apiClient.get<ApiResult<LookupDto[]>>(
+    "/Department/lookup",
+  );
+  return response.data;
+}
+
+export async function getPositionLookup(): Promise<ApiResult<LookupDto[]>> {
+  const response = await apiClient.get<ApiResult<LookupDto[]>>(
+    "/Position/lookup",
+  );
+  return response.data;
+}
+
+export async function assignPositionToEmployee(
+  positionId: number,
+  employeeId: number,
+): Promise<ApiResult<null>> {
+  const response = await apiClient.put<ApiResult<null>>(
+    `/Position/${positionId}/employees/${employeeId}`,
+  );
+  return response.data;
+}
+
+export async function removePositionFromEmployee(
+  positionId: number,
+  employeeId: number,
+): Promise<ApiResult<null>> {
+  const response = await apiClient.delete<ApiResult<null>>(
+    `/Position/${positionId}/employees/${employeeId}`,
+  );
+  return response.data;
+}

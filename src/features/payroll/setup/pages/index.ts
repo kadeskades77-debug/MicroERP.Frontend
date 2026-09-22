@@ -1,0 +1,10 @@
+export { SalaryComponentListPage } from "./SalaryComponentListPage";
+export { CreateSalaryComponentPage } from "./CreateSalaryComponentPage";
+export { UpdateSalaryComponentPage } from "./UpdateSalaryComponentPage";
+export { EmployeeSalaryComponentsPage } from "./EmployeeSalaryComponentsPage";
+export { PayrollAdjustmentListPage } from "./PayrollAdjustmentListPage";
+export { CreatePayrollAdjustmentPage } from "./CreatePayrollAdjustmentPage";
+export { BatchAdjustmentPage } from "./BatchAdjustmentPage";
+export { EmployeeLoanListPage } from "./EmployeeLoanListPage";
+export { CreateEmployeeLoanPage } from "./CreateEmployeeLoanPage";
+export { EmployeeLoanDetailPage } from "./EmployeeLoanDetailPage";

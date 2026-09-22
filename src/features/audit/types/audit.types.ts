@@ -8,6 +8,20 @@ export interface AuditLogDto {
   createdOn: string;
 }
 
+export interface AuditLogDetailsDto {
+  id: number;
+  userId: string | null;
+  userName: string | null;
+  action: string;
+  entityName: string;
+  entityId: string | null;
+  oldValues: string | null;
+  newValues: string | null;
+  ipAddress: string | null;
+  userAgent: string | null;
+  createdOn: string;
+}
+
 export interface AuditLogFilterDto {
   userId?: string;
   action?: string;

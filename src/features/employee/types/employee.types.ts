@@ -92,3 +92,10 @@ export interface EmployeeListFilters {
   search?: string;
   searchBy?: EmployeeSearchBy;
 }
+
+export function getLocalizedName(
+  item: { nameAr: string; nameEn: string },
+  language: string,
+): string {
+  return language === "ar" ? item.nameAr : item.nameEn;
+}
