@@ -255,3 +255,31 @@ declare module "@mui/icons-material/Pending" {
   const value: React.ComponentType<SvgIconProps>;
   export default value;
 }
+
+
+declare module "@mui/icons-material/FileDownload" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+
+declare module "@mui/icons-material/PictureAsPdf" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+
+declare module "@mui/icons-material/Search" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+
+declare module "@mui/icons-material/EventAvailable" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}

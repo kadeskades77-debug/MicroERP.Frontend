@@ -5,10 +5,9 @@ import {
 } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
-import {
-  AppSettingsProvider,
-  useAppSettings,
-} from "./AppSettingsContext";
+import { useAppSettings } from "./AppSettingsContext";
+import { AppSettingsProvider } from "./AppSettingsProvider";
+import { SnackbarProvider } from "./SnackbarProvider";
 import { createAppTheme } from "../theme/theme";
 
 interface AppProvidersProps {
@@ -32,7 +31,7 @@ function ThemeManager({ children }: { children: ReactNode }) {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      {children}
+      <SnackbarProvider>{children}</SnackbarProvider>
     </ThemeProvider>
   );
 }

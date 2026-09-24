@@ -246,6 +246,47 @@ export function createNavigationConfig(icons: Record<string, React.ComponentType
         ],
       },
       {
+        labelKey: "navSections.recruitment",
+        items: [
+          {
+            labelKey: "navigation.vacancies",
+            path: "/recruitment/vacancies",
+            permission: "Recruitment.JobVacancy.View",
+            icon: icons.Assignment,
+          },
+          {
+            labelKey: "navigation.candidates",
+            path: "/recruitment/candidates",
+            permission: "Recruitment.Candidate.View",
+            icon: icons.PersonSearch,
+          },
+          {
+            labelKey: "navigation.applications",
+            path: "/recruitment/applications",
+            permission: "Recruitment.JobApplication.View",
+            icon: icons.Description,
+          },
+          {
+            labelKey: "navigation.interviews",
+            path: "/recruitment/interviews",
+            permission: "Recruitment.Interview.View",
+            icon: icons.EventAvailable,
+          },
+          {
+            labelKey: "navigation.offers",
+            path: "/recruitment/offers",
+            permission: "Recruitment.JobOffer.View",
+            icon: icons.RequestQuote,
+          },
+          {
+            labelKey: "navigation.recruitmentReports",
+            path: "/recruitment/reports",
+            permission: "Recruitment.RecruitmentReport.View",
+            icon: icons.Assessment,
+          },
+        ],
+      },
+      {
         labelKey: "navSections.documents",
         items: [
           {

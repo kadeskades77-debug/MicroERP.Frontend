@@ -171,10 +171,67 @@ export const permissions = {
     attachmentDelete: "TicketAttachment.Delete",
     historyView: "TicketHistory.View",
   },
+  recruitment: {
+    jobVacancy: {
+      view: "Recruitment.JobVacancy.View",
+      create: "Recruitment.JobVacancy.Create",
+      update: "Recruitment.JobVacancy.Update",
+      delete: "Recruitment.JobVacancy.Delete",
+      publish: "Recruitment.JobVacancy.Publish",
+      close: "Recruitment.JobVacancy.Close",
+    },
+    candidate: {
+      view: "Recruitment.Candidate.View",
+      create: "Recruitment.Candidate.Create",
+      update: "Recruitment.Candidate.Update",
+      delete: "Recruitment.Candidate.Delete",
+    },
+    jobApplication: {
+      view: "Recruitment.JobApplication.View",
+      apply: "Recruitment.JobApplication.Apply",
+      update: "Recruitment.JobApplication.Update",
+      withdraw: "Recruitment.JobApplication.Withdraw",
+      reject: "Recruitment.JobApplication.Reject",
+      screen: "Recruitment.JobApplication.Screen",
+      hire: "Recruitment.JobApplication.Hire",
+    },
+    interview: {
+      view: "Recruitment.Interview.View",
+      schedule: "Recruitment.Interview.Schedule",
+      update: "Recruitment.Interview.Update",
+      cancel: "Recruitment.Interview.Cancel",
+      complete: "Recruitment.Interview.Complete",
+    },
+    interviewEvaluation: {
+      view: "Recruitment.InterviewEvaluation.View",
+      create: "Recruitment.InterviewEvaluation.Create",
+      update: "Recruitment.InterviewEvaluation.Update",
+    },
+    jobOffer: {
+      view: "Recruitment.JobOffer.View",
+      create: "Recruitment.JobOffer.Create",
+      update: "Recruitment.JobOffer.Update",
+      delete: "Recruitment.JobOffer.Delete",
+      send: "Recruitment.JobOffer.Send",
+      withdraw: "Recruitment.JobOffer.Withdraw",
+    },
+    offerApproval: {
+      approve: "Recruitment.OfferApproval.Approve",
+      reject: "Recruitment.OfferApproval.Reject",
+    },
+    report: {
+      view: "Recruitment.RecruitmentReport.View",
+      export: "Recruitment.RecruitmentReport.Export",
+    },
+  },
   audit: {
     view: "Audit.View",
   },
 } as const;
 
 export type PermissionGroup = typeof permissions;
-export type PermissionValue = PermissionGroup[keyof PermissionGroup][keyof PermissionGroup[keyof PermissionGroup]];
+type RecursivePermissionValues<T> = {
+  [K in keyof T]: T[K] extends string ? T[K] : RecursivePermissionValues<T[K]>;
+}[keyof T];
+
+export type PermissionValue = RecursivePermissionValues<PermissionGroup>;

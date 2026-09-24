@@ -7,3 +7,4 @@ export { PageLoading } from "./PageLoading";
 export { PageError } from "./PageError";
 export { ConfirmDialog } from "./ConfirmDialog";
 export { SectionCard } from "./SectionCard";
+export { DetailRow } from "./DetailRow";

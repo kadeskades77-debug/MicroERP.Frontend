@@ -1,4 +1,4 @@
-﻿import {
+import {
   BrowserRouter,
   Navigate,
   Route,
@@ -107,7 +107,33 @@ import { PayrollDetailsPage } from "../../features/payroll/pages/PayrollDetailsP
 import { PayrollComparisonPage } from "../../features/payroll/pages/PayrollComparisonPage";
 import { PayrollProcessingHistoryPage } from "../../features/payroll/pages/PayrollProcessingHistoryPage";
 import { PayrollReconciliationPage } from "../../features/payroll/pages/PayrollReconciliationPage";
+import {
+  ApplicationDetailPage,
+  ApplicationListPage,
+  CandidateDetailPage,
+  CandidateListPage,
+  CreateApplicationPage,
+  CreateCandidatePage,
+  CreateVacancyPage,
+  DeletedCandidateListPage,
+  DeletedVacancyListPage,
+  InterviewDetailPage,
+  InterviewListPage,
+  OfferDetailPage,
+  OfferListPage,
+  RecruitmentReportsPage,
+  UpdateCandidatePage,
+  UpdateVacancyPage,
+  VacancyDetailPage,
+  VacancyListPage,
+} from "../../features/recruitment/pages";
 import { ProtectedRoute } from "./ProtectedRoute";
+
+declare module "react-router" {
+  interface PathRouteProps {
+    permission?: string;
+  }
+}
 
 export function AppRouter() {
   return (
@@ -535,6 +561,9 @@ export function AppRouter() {
             />
             <Route
               path="/employee-evaluations/reports"
+              element={<EmployeeEvaluationReportsPage />}
+              permission="HR.EmployeeEvaluation.View"
+            />
             <Route
               path="/payroll/periods"
               element={<PayrollPeriodsPage />}
@@ -565,7 +594,101 @@ export function AppRouter() {
               element={<PayrollReconciliationPage />}
               permission="HR.Payroll.View"
             />
-              permission="HR.EmployeeEvaluation.View"
+            <Route
+              path="/recruitment"
+              element={
+                <Navigate to="/recruitment/vacancies" replace />
+              }
+            />
+            <Route
+              path="/recruitment/vacancies"
+              element={<VacancyListPage />}
+              permission="Recruitment.JobVacancy.View"
+            />
+            <Route
+              path="/recruitment/vacancies/new"
+              element={<CreateVacancyPage />}
+              permission="Recruitment.JobVacancy.Create"
+            />
+            <Route
+              path="/recruitment/vacancies/deleted"
+              element={<DeletedVacancyListPage />}
+              permission="Recruitment.JobVacancy.Delete"
+            />
+            <Route
+              path="/recruitment/vacancies/:id"
+              element={<VacancyDetailPage />}
+              permission="Recruitment.JobVacancy.View"
+            />
+            <Route
+              path="/recruitment/vacancies/:id/edit"
+              element={<UpdateVacancyPage />}
+              permission="Recruitment.JobVacancy.Update"
+            />
+            <Route
+              path="/recruitment/candidates"
+              element={<CandidateListPage />}
+              permission="Recruitment.Candidate.View"
+            />
+            <Route
+              path="/recruitment/candidates/new"
+              element={<CreateCandidatePage />}
+              permission="Recruitment.Candidate.Create"
+            />
+            <Route
+              path="/recruitment/candidates/deleted"
+              element={<DeletedCandidateListPage />}
+              permission="Recruitment.Candidate.Delete"
+            />
+            <Route
+              path="/recruitment/candidates/:id"
+              element={<CandidateDetailPage />}
+              permission="Recruitment.Candidate.View"
+            />
+            <Route
+              path="/recruitment/candidates/:id/edit"
+              element={<UpdateCandidatePage />}
+              permission="Recruitment.Candidate.Update"
+            />
+            <Route
+              path="/recruitment/applications"
+              element={<ApplicationListPage />}
+              permission="Recruitment.JobApplication.View"
+            />
+            <Route
+              path="/recruitment/applications/new"
+              element={<CreateApplicationPage />}
+              permission="Recruitment.JobApplication.Apply"
+            />
+            <Route
+              path="/recruitment/applications/:id"
+              element={<ApplicationDetailPage />}
+              permission="Recruitment.JobApplication.View"
+            />
+            <Route
+              path="/recruitment/interviews"
+              element={<InterviewListPage />}
+              permission="Recruitment.Interview.View"
+            />
+            <Route
+              path="/recruitment/interviews/:id"
+              element={<InterviewDetailPage />}
+              permission="Recruitment.Interview.View"
+            />
+            <Route
+              path="/recruitment/offers"
+              element={<OfferListPage />}
+              permission="Recruitment.JobOffer.View"
+            />
+            <Route
+              path="/recruitment/offers/:id"
+              element={<OfferDetailPage />}
+              permission="Recruitment.JobOffer.View"
+            />
+            <Route
+              path="/recruitment/reports"
+              element={<RecruitmentReportsPage />}
+              permission="Recruitment.RecruitmentReport.View"
             />
           </Route>
         </Route>

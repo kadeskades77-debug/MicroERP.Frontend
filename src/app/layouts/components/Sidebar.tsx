@@ -2,6 +2,8 @@ import AccessTime from "@mui/icons-material/AccessTime";
 import AccountBalance from "@mui/icons-material/AccountBalance";
 import AccountTree from "@mui/icons-material/AccountTree";
 import AdminPanelSettings from "@mui/icons-material/AdminPanelSettings";
+import Assessment from "@mui/icons-material/Assessment";
+import Assignment from "@mui/icons-material/Assignment";
 import AttachFile from "@mui/icons-material/AttachFile";
 import Balance from "@mui/icons-material/Balance";
 import Business from "@mui/icons-material/Business";
@@ -10,7 +12,9 @@ import ChevronLeft from "@mui/icons-material/ChevronLeft";
 import CreditCard from "@mui/icons-material/CreditCard";
 import Dashboard from "@mui/icons-material/Dashboard";
 import Description from "@mui/icons-material/Description";
+import EventAvailable from "@mui/icons-material/EventAvailable";
 import EventNote from "@mui/icons-material/EventNote";
+import FileDownload from "@mui/icons-material/FileDownload";
 import History from "@mui/icons-material/History";
 import Inventory from "@mui/icons-material/Inventory";
 import LocalShipping from "@mui/icons-material/LocalShipping";
@@ -18,10 +22,13 @@ import MoneyOff from "@mui/icons-material/MoneyOff";
 import People from "@mui/icons-material/People";
 import PeopleAlt from "@mui/icons-material/PeopleAlt";
 import Payments from "@mui/icons-material/Payments";
+import PersonSearch from "@mui/icons-material/PersonSearch";
 import PointOfSale from "@mui/icons-material/PointOfSale";
 import Policy from "@mui/icons-material/Policy";
 import Receipt from "@mui/icons-material/Receipt";
 import ReceiptLong from "@mui/icons-material/ReceiptLong";
+import RequestQuote from "@mui/icons-material/RequestQuote";
+import Schedule from "@mui/icons-material/Schedule";
 import Security from "@mui/icons-material/Security";
 import Settings from "@mui/icons-material/Settings";
 import Shield from "@mui/icons-material/Shield";
@@ -96,6 +103,13 @@ const iconMap = {
   Category,
   History,
   Settings,
+  Assessment,
+  Assignment,
+  EventAvailable,
+  PersonSearch,
+  RequestQuote,
+  Schedule,
+  FileDownload,
 };
 
 export function Sidebar({
@@ -114,6 +128,7 @@ export function Sidebar({
     "": true,
     "navSections.organization": true,
     "navSections.timeAndLeave": true,
+    "navSections.recruitment": false,
     "navSections.documents": true,
     "navSections.payroll": true,
     "navSections.operations": false,
@@ -135,6 +150,24 @@ export function Sidebar({
   const isActive = (item: NavItem) => {
     if (item.path === "/employees") {
       return location.pathname.startsWith("/employees");
+    }
+    if (item.path === "/recruitment/vacancies") {
+      return location.pathname.startsWith("/recruitment/vacancies");
+    }
+    if (item.path === "/recruitment/candidates") {
+      return location.pathname.startsWith("/recruitment/candidates");
+    }
+    if (item.path === "/recruitment/applications") {
+      return location.pathname.startsWith("/recruitment/applications");
+    }
+    if (item.path === "/recruitment/interviews") {
+      return location.pathname.startsWith("/recruitment/interviews");
+    }
+    if (item.path === "/recruitment/offers") {
+      return location.pathname.startsWith("/recruitment/offers");
+    }
+    if (item.path === "/recruitment/reports") {
+      return location.pathname.startsWith("/recruitment/reports");
     }
     return location.pathname === item.path;
   };
