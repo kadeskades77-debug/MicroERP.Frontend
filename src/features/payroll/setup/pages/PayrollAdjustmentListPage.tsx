@@ -1,4 +1,5 @@
 import {
+  Autocomplete,
   Box,
   Button,
   Card,
@@ -12,7 +13,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   TextField,
@@ -21,20 +21,34 @@ import {
   useMediaQuery,
   useTheme,
 } from "@mui/material";
-import { useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { hasPermission, permissions } from "../../../../app/authorization";
-import { useTranslation } from "../../../../app/i18n";
+import { formatNumber, useTranslation } from "../../../../app/i18n";
 import { useSnackbar } from "../../../../app/providers/SnackbarContext";
 import { useAuthStore } from "../../../auth/store/authStore";
 import {
+  AccessDenied,
   ConfirmDialog,
   EmptyState,
+  FilterBar,
   LoadingSkeleton,
   PageError,
   PageHeader,
+  PageShell,
+  SearchField,
+  TableRegion,
 } from "../../../../components";
+import { useDepartmentLookup } from "../../../employee/hooks/useDepartmentLookup";
+import { useEmployeeLookup } from "../../../employee/hooks/useEmployeeLookup";
+import { usePayrollPeriods } from "../../hooks/usePayrollPeriods";
+import {
+  pickDefaultPeriodSelection,
+  resolvePeriodFilter,
+} from "../../utils/periodSelection";
+import type { PeriodSelection } from "../../utils/periodSelection";
+import { PayrollPeriodMenu } from "../components/PayrollPeriodMenu";
 import { useDeletePayrollAdjustment } from "../hooks/useDeletePayrollAdjustment";
 import { usePayrollAdjustments } from "../hooks/usePayrollAdjustments";
 import { AdjustmentType } from "../types/payrollAdjustment.types";
@@ -45,27 +59,25 @@ export function PayrollAdjustmentListPage() {
   const theme = useTheme();
   const { showError, showSuccess } = useSnackbar();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
+  const tableTitleId = useId();
   const { currentUser } = useAuthStore();
   const deleteAdjustment = useDeletePayrollAdjustment();
 
   const [searchText, setSearchText] = useState("");
   const [typeFilter, setTypeFilter] = useState<string>("");
+  // null = no explicit choice yet; the default (latest closed, else latest
+  // available period) derived from the periods response applies instead.
+  const [periodSelection, setPeriodSelection] =
+    useState<PeriodSelection | null>(null);
+  const [departmentFilter, setDepartmentFilter] = useState<string>("");
+  const [employeeFilter, setEmployeeFilter] = useState<string>("");
   const [page, setPage] = useState(1);
   const pageSize = 10;
 
-  const { data, isLoading, isError, error } = usePayrollAdjustments({
-    search: searchText || undefined,
-    type: typeFilter ? (Number(typeFilter) as AdjustmentType) : undefined,
-    pageNumber: page,
-    pageSize,
-  });
-
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [adjustmentToDelete, setAdjustmentToDelete] = useState<{
-    id: number;
-    title: string;
-  } | null>(null);
-
+  const canView = hasPermission(
+    currentUser?.permissions,
+    permissions.payroll.view,
+  );
   const canCreate = hasPermission(
     currentUser?.permissions,
     permissions.payroll.create,
@@ -74,6 +86,68 @@ export function PayrollAdjustmentListPage() {
     currentUser?.permissions,
     permissions.payroll.delete,
   );
+  // The department / employee lookup endpoints are permission-gated server
+  // side (`HR.Department.View` / `HR.Employee.View`); payroll-only roles hold
+  // neither, so their filters are not rendered at all instead of showing an
+  // empty control backed by a forbidden request.
+  const canFilterByDepartment = hasPermission(
+    currentUser?.permissions,
+    permissions.department.view,
+  );
+  const canFilterByEmployee = hasPermission(
+    currentUser?.permissions,
+    permissions.employee.view,
+  );
+
+  const {
+    data: periodsData,
+    isPending: periodsPending,
+    isError: periodsError,
+    refetch: refetchPeriods,
+  } = usePayrollPeriods({
+    enabled: canView,
+  });
+  const { data: departmentsData } = useDepartmentLookup();
+  const { data: employeesData, isLoading: employeesLoading } =
+    useEmployeeLookup();
+  const periods = useMemo(() => periodsData?.data ?? [], [periodsData]);
+  const departments = departmentsData?.data ?? [];
+  const employees = employeesData?.data ?? [];
+
+  // Default selection derived from the periods response — latest closed
+  // period, falling back to the latest available period, null when no
+  // periods exist (the list query then stays disabled instead of firing
+  // an unfiltered request).
+  const defaultPeriodSelection = useMemo(
+    () => pickDefaultPeriodSelection(periods),
+    [periods],
+  );
+  const activePeriodSelection = periodSelection ?? defaultPeriodSelection;
+  const resolvedPeriodFilter = useMemo(
+    () => resolvePeriodFilter(activePeriodSelection),
+    [activePeriodSelection],
+  );
+
+  const { data, isLoading, isError, error } = usePayrollAdjustments(
+    {
+      search: searchText || undefined,
+      type: typeFilter ? (Number(typeFilter) as AdjustmentType) : undefined,
+      payrollPeriodId: resolvedPeriodFilter?.payrollPeriodId,
+      year: resolvedPeriodFilter?.year,
+      periodStatus: resolvedPeriodFilter?.periodStatus,
+      departmentId: departmentFilter ? Number(departmentFilter) : undefined,
+      employeeId: employeeFilter ? Number(employeeFilter) : undefined,
+      pageNumber: page,
+      pageSize,
+    },
+    canView && resolvedPeriodFilter !== null,
+  );
+
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [adjustmentToDelete, setAdjustmentToDelete] = useState<{
+    id: number;
+    title: string;
+  } | null>(null);
 
   const adjustments = data?.data?.items ?? [];
   const totalCount = data?.data?.totalCount ?? 0;
@@ -105,9 +179,27 @@ export function PayrollAdjustmentListPage() {
     });
   }
 
+  if (!canView) {
+    return (
+      <PageShell>
+        <PageHeader
+          titleId={tableTitleId}
+          title={t("adjustment.title")}
+          subtitle={t("adjustment.subtitle")}
+          breadcrumbs={[
+            { label: t("common.home"), to: "/dashboard" },
+            { label: t("adjustment.title") },
+          ]}
+        />
+        <AccessDenied />
+      </PageShell>
+    );
+  }
+
   return (
-    <Box sx={{ maxWidth: 1400 }}>
+    <PageShell>
       <PageHeader
+        titleId={tableTitleId}
         title={t("adjustment.title")}
         subtitle={t("adjustment.subtitle")}
         breadcrumbs={[
@@ -120,7 +212,7 @@ export function PayrollAdjustmentListPage() {
               <Button
                 variant="outlined"
                 onClick={() => navigate("/payroll/adjustments/batch")}
-                sx={{ borderColor: "divider", color: "text.secondary" }}
+                sx={{ color: "text.secondary" }}
               >
                 {t("adjustment.batchCreate")}
               </Button>
@@ -144,30 +236,15 @@ export function PayrollAdjustmentListPage() {
           borderRadius: 3,
         }}
       >
-        <Box
-          sx={{
-            display: "flex",
-            gap: 1.5,
-            p: 2.5,
-            borderBottom: 1,
-            borderColor: "divider",
-            flexWrap: "wrap",
-          }}
-        >
-          <TextField
-            size="small"
-            placeholder={t("adjustment.searchPlaceholder")}
+        <FilterBar label={t("adjustment.title")}>
+          <SearchField
             value={searchText}
-            onChange={(e) => {
-              setSearchText(e.target.value);
+            onChange={(value) => {
+              setSearchText(value);
               setPage(1);
             }}
-            sx={{
-              minWidth: { xs: "100%", sm: 280 },
-              "& .MuiOutlinedInput-root": {
-                backgroundColor: "background.default",
-              },
-            }}
+            placeholder={t("adjustment.searchPlaceholder")}
+            label={t("adjustment.filterName")}
           />
           <FormControl size="small" sx={{ minWidth: 140 }}>
             <InputLabel>{t("adjustment.filterType")}</InputLabel>
@@ -185,36 +262,141 @@ export function PayrollAdjustmentListPage() {
               <MenuItem value="2">{t("adjustment.typeDeduction")}</MenuItem>
             </Select>
           </FormControl>
-        </Box>
+          <PayrollPeriodMenu
+            periods={periods}
+            value={activePeriodSelection}
+            onChange={(selection) => {
+              setPeriodSelection(selection);
+              setPage(1);
+            }}
+            disabled={periodsPending || periodsError || periods.length === 0}
+          />
+          {canFilterByDepartment && (
+            <FormControl size="small" sx={{ minWidth: 160 }}>
+              <InputLabel>{t("adjustment.filterDepartment")}</InputLabel>
+              <Select
+                value={departmentFilter}
+                label={t("adjustment.filterDepartment")}
+                onChange={(e) => {
+                  setDepartmentFilter(e.target.value);
+                  setPage(1);
+                }}
+                sx={{ backgroundColor: "background.default" }}
+              >
+                <MenuItem value="">{t("common.all")}</MenuItem>
+                {departments.map((department) => (
+                  <MenuItem
+                    key={department.value}
+                    value={String(department.value)}
+                  >
+                    {department.text}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          )}
+          {canFilterByEmployee && (
+            <Autocomplete
+              size="small"
+              options={employees}
+              getOptionLabel={(option) => option.text}
+              isOptionEqualToValue={(option, value) =>
+                Number(option.value) === Number(value.value)
+              }
+              value={
+                employees.find(
+                  (employee) => Number(employee.value) === Number(employeeFilter),
+                ) ?? null
+              }
+              onChange={(_event, newValue) => {
+                setEmployeeFilter(newValue ? String(newValue.value) : "");
+                setPage(1);
+              }}
+              loading={employeesLoading}
+              noOptionsText={t("adjustment.noEmployees")}
+              loadingText={t("common.loading")}
+              sx={{ minWidth: { xs: "100%", sm: 240 } }}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label={t("adjustment.filterEmployee")}
+                  placeholder={t("common.search")}
+                  slotProps={{
+                    htmlInput: { "aria-label": t("adjustment.filterEmployee") },
+                  }}
+                  sx={{
+                    "& .MuiOutlinedInput-root": {
+                      backgroundColor: "background.default",
+                    },
+                  }}
+                />
+              )}
+            />
+          )}
+        </FilterBar>
 
-        {isLoading && <LoadingSkeleton rows={5} columns={6} />}
+        {periodsPending && <LoadingSkeleton rows={5} columns={6} />}
 
-        {isError && (
+        {periodsError && (
+          <Box sx={{ p: 3 }}>
+            <PageError
+              message={t("adjustment.periodLoadError")}
+              action={
+                <Button
+                  variant="outlined"
+                  size="small"
+                  onClick={() => refetchPeriods()}
+                >
+                  {t("common.retry")}
+                </Button>
+              }
+            />
+          </Box>
+        )}
+
+        {!periodsPending && !periodsError && !resolvedPeriodFilter && (
+          <EmptyState
+            title={t("payroll.noPeriods")}
+            description={t("payroll.noPeriodsDescription")}
+          />
+        )}
+
+        {resolvedPeriodFilter && isLoading && (
+          <LoadingSkeleton rows={5} columns={6} />
+        )}
+
+        {resolvedPeriodFilter && isError && (
           <Box sx={{ p: 3 }}>
             <PageError message={error?.message ?? t("adjustment.loadError")} />
           </Box>
         )}
 
-        {!isLoading && !isError && adjustments.length === 0 && (
-          <EmptyState
-            title={t("adjustment.noAdjustments")}
-            description={t("adjustment.noAdjustmentsDescription")}
-            action={
-              canCreate ? (
-                <Button
-                  variant="contained"
-                  onClick={() => navigate("/payroll/adjustments/new")}
-                >
-                  {t("adjustment.create")}
-                </Button>
-              ) : undefined
-            }
-          />
-        )}
+        {resolvedPeriodFilter &&
+          !isLoading &&
+          !isError &&
+          adjustments.length === 0 && (
+            <EmptyState
+              title={t("adjustment.noAdjustments")}
+              description={t("adjustment.noAdjustmentsDescription")}
+              action={
+                canCreate ? (
+                  <Button
+                    variant="contained"
+                    onClick={() => navigate("/payroll/adjustments/new")}
+                  >
+                    {t("adjustment.create")}
+                  </Button>
+                ) : undefined
+              }
+            />
+          )}
 
-        {!isLoading && !isError && adjustments.length > 0 && (
+        {resolvedPeriodFilter &&
+          !isLoading &&
+          !isError &&
+          adjustments.length > 0 && (
           <>
-            <TableContainer sx={{ overflowX: "auto" }}>
+            <TableRegion labelId={tableTitleId}>
               <Table
                 size={isMobile ? "small" : "medium"}
                 sx={{ minWidth: { xs: 600, sm: 800 } }}
@@ -270,7 +452,7 @@ export function PayrollAdjustmentListPage() {
                           variant="body2"
                           sx={{ fontVariantNumeric: "tabular-nums" }}
                         >
-                          {adj.amount.toLocaleString()}
+                          {formatNumber(adj.amount)}
                         </Typography>
                       </TableCell>
                       {!isMobile && (
@@ -320,7 +502,7 @@ export function PayrollAdjustmentListPage() {
                   ))}
                 </TableBody>
               </Table>
-            </TableContainer>
+            </TableRegion>
 
             {totalPages > 1 && (
               <Box
@@ -373,6 +555,6 @@ export function PayrollAdjustmentListPage() {
           setAdjustmentToDelete(null);
         }}
       />
-    </Box>
+    </PageShell>
   );
 }

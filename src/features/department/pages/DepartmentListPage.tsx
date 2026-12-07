@@ -10,16 +10,14 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
-  TextField,
   Tooltip,
   Typography,
   useMediaQuery,
   useTheme,
 } from "@mui/material";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { hasPermission, permissions } from "../../../app/authorization";
@@ -29,11 +27,16 @@ import { useAuthStore } from "../../auth/store/authStore";
 import {
   ConfirmDialog,
   EmptyState,
+  FilterBar,
   LoadingSkeleton,
   PageError,
   PageHeader,
+  PageShell,
+  SearchField,
   StatusBadge,
+  TableRegion,
 } from "../../../components";
+import { rowKeyboardProps } from "../../../components/tableRowKeyboard";
 import { useDeleteDepartment } from "../hooks/useDeleteDepartment";
 import { useDepartments } from "../hooks/useDepartments";
 import { getLocalizedName } from "../types/department.types";
@@ -44,6 +47,7 @@ export function DepartmentListPage() {
   const theme = useTheme();
   const { showError, showSuccess } = useSnackbar();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
+  const tableTitleId = useId();
 
   const [searchText, setSearchText] = useState("");
   const [statusFilter, setStatusFilter] = useState(
@@ -120,8 +124,9 @@ export function DepartmentListPage() {
   }
 
   return (
-    <Box sx={{ maxWidth: 1400 }}>
+    <PageShell width="list">
       <PageHeader
+        titleId={tableTitleId}
         title={t("department.title")}
         subtitle={t("department.subtitle")}
         breadcrumbs={[
@@ -134,7 +139,7 @@ export function DepartmentListPage() {
               <Button
                 variant="outlined"
                 onClick={() => navigate("/admin/departments/deleted")}
-                sx={{ borderColor: "divider", color: "text.secondary" }}
+                sx={{ color: "text.secondary" }}
               >
                 {t("department.deletedTitle")}
               </Button>
@@ -160,27 +165,11 @@ export function DepartmentListPage() {
           borderRadius: 3,
         }}
       >
-        <Box
-          sx={{
-            display: "flex",
-            gap: 1.5,
-            p: 2.5,
-            borderBottom: 1,
-            borderColor: "divider",
-            flexWrap: "wrap",
-          }}
-        >
-          <TextField
-            size="small"
+        <FilterBar>
+          <SearchField
             placeholder={t("department.searchPlaceholder")}
             value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-            sx={{
-              minWidth: { xs: "100%", sm: 280 },
-              "& .MuiOutlinedInput-root": {
-                backgroundColor: "background.default",
-              },
-            }}
+            onChange={setSearchText}
           />
 
           <FormControl size="small" sx={{ minWidth: 140 }}>
@@ -210,7 +199,7 @@ export function DepartmentListPage() {
               <MenuItem value="no">{t("department.filterWithoutManager")}</MenuItem>
             </Select>
           </FormControl>
-        </Box>
+        </FilterBar>
 
         {isLoading && <LoadingSkeleton rows={5} columns={6} />}
 
@@ -238,7 +227,7 @@ export function DepartmentListPage() {
         )}
 
         {!isLoading && !isError && departments.length > 0 && (
-          <TableContainer sx={{ overflowX: "auto" }}>
+          <TableRegion labelId={tableTitleId}>
             <Table
               size={isMobile ? "small" : "medium"}
               sx={{ minWidth: { xs: 600, sm: 750 } }}
@@ -284,6 +273,7 @@ export function DepartmentListPage() {
                         backgroundColor: "action.hover",
                       },
                     }}
+                    {...rowKeyboardProps(() => navigate(`/admin/departments/${dept.id}`))}
                     onClick={() => navigate(`/admin/departments/${dept.id}`)}
                   >
                     <TableCell>
@@ -382,7 +372,7 @@ export function DepartmentListPage() {
                 ))}
               </TableBody>
             </Table>
-          </TableContainer>
+          </TableRegion>
         )}
       </Card>
 
@@ -397,6 +387,6 @@ export function DepartmentListPage() {
         onConfirm={handleDeleteConfirm}
         onCancel={handleDeleteCancel}
       />
-    </Box>
+    </PageShell>
   );
 }

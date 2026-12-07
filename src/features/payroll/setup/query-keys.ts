@@ -17,6 +17,9 @@ export const payrollAdjustmentKeys = {
   list: (filter: {
     employeeId?: number;
     payrollPeriodId?: number;
+    year?: number;
+    periodStatus?: number;
+    departmentId?: number;
     type?: number;
     search?: string;
     pageNumber?: number;
@@ -40,4 +43,6 @@ export const employeeLoanKeys = {
   detail: (id: number) => [...employeeLoanKeys.details(), id] as const,
   installments: (loanId: number) =>
     [...employeeLoanKeys.all, "installments", loanId] as const,
+  earlyRepayments: (loanId: number) =>
+    [...employeeLoanKeys.all, "earlyRepayments", loanId] as const,
 } as const;

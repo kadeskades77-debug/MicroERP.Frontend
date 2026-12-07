@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
-  Alert,
+  Autocomplete,
   Box,
   Button,
   CircularProgress,
@@ -13,15 +13,27 @@ import {
   Typography,
 } from "@mui/material";
 import { useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
 
-import { hasPermission, permissions } from "../../../../app/authorization";
+import {
+  hasPermission,
+  permissions,
+  useHasPermission,
+} from "../../../../app/authorization";
 import { useTranslation } from "../../../../app/i18n";
 import { useSnackbar } from "../../../../app/providers/SnackbarContext";
-import { PageHeader, SectionCard } from "../../../../components";
+import {
+  AccessDenied,
+  FormError,
+  PageHeader,
+  PageShell,
+  SectionCard,
+} from "../../../../components";
 import { useAuthStore } from "../../../auth/store/authStore";
+import { useEmployeeLookup } from "../../../employee/hooks/useEmployeeLookup";
 import { usePayrollPeriods } from "../../hooks/usePayrollPeriods";
+import { PayrollPeriodStatus } from "../../types/payroll.types";
 import { createPayrollAdjustment } from "../api/payrollAdjustmentApi";
 import { useSalaryComponents } from "../hooks/useSalaryComponents";
 import {
@@ -38,12 +50,32 @@ export function CreatePayrollAdjustmentPage() {
   const [serverError, setServerError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const { data: periods } = usePayrollPeriods();
-  const { data: components } = useSalaryComponents();
-
   const canCreate = hasPermission(
     currentUser?.permissions,
     permissions.payroll.create,
+  );
+  const canViewEmployees = useHasPermission(permissions.employee.view);
+
+  const {
+    data: periods,
+    isLoading: periodsLoading,
+    isError: periodsError,
+  } = usePayrollPeriods({ enabled: canCreate });
+  const { data: components } = useSalaryComponents(canCreate);
+  const {
+    data: employeeLookup,
+    isLoading: employeesLoading,
+    isError: employeesError,
+  } = useEmployeeLookup();
+
+  const employees = employeeLookup?.data ?? [];
+
+  const openPeriods = useMemo(
+    () =>
+      (periods?.data ?? []).filter(
+        (period) => period.status === PayrollPeriodStatus.Open,
+      ),
+    [periods],
   );
 
   const schema = useMemo(() => createPayrollAdjustmentSchema(t), [t]);
@@ -51,7 +83,7 @@ export function CreatePayrollAdjustmentPage() {
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     setValue,
     formState: { errors },
   } = useForm<CreatePayrollAdjustmentFormData>({
@@ -59,7 +91,7 @@ export function CreatePayrollAdjustmentPage() {
     defaultValues: {
       employeeId: 0,
       payrollPeriodId: 0,
-      salaryComponentId: 0,
+      salaryComponentId: null,
       type: AdjustmentType.Bonus,
       title: "",
       notes: "",
@@ -67,7 +99,31 @@ export function CreatePayrollAdjustmentPage() {
     },
   });
 
-  const watchType = watch("type");
+  const watchType = useWatch({ control, name: "type" });
+  const watchPayrollPeriodId = useWatch({
+    control,
+    name: "payrollPeriodId",
+  });
+  const watchSalaryComponentId = useWatch({
+    control,
+    name: "salaryComponentId",
+  });
+
+  const employeeHelperText =
+    errors.employeeId?.message ??
+    (employeesError
+      ? t("adjustment.employeeLoadError")
+      : !canViewEmployees
+        ? t("common.noPermission")
+        : !employeesLoading && employees.length === 0
+          ? t("adjustment.noEmployees")
+          : undefined);
+
+  const employeeNoOptionsText = employeesError
+    ? t("adjustment.employeeLoadError")
+    : !canViewEmployees
+      ? t("common.noPermission")
+      : t("adjustment.noEmployees");
 
   async function onSubmit(data: CreatePayrollAdjustmentFormData) {
     setServerError("");
@@ -90,7 +146,7 @@ export function CreatePayrollAdjustmentPage() {
 
   if (!canCreate) {
     return (
-      <Box sx={{ maxWidth: 900 }}>
+      <PageShell width="form">
         <PageHeader
           title={t("adjustment.createTitle")}
           subtitle={t("adjustment.createSubtitle")}
@@ -101,27 +157,19 @@ export function CreatePayrollAdjustmentPage() {
           ]}
         />
         <SectionCard>
-          <Box sx={{ py: 6, textAlign: "center" }}>
-            <Typography variant="h6" sx={{ color: "text.secondary", mb: 1 }}>
-              {t("common.accessDenied")}
-            </Typography>
-            <Typography variant="body2" sx={{ color: "text.secondary", mb: 3 }}>
-              {t("adjustment.noPermissionToCreate")}
-            </Typography>
-            <Button
+          <AccessDenied action={<Button
               variant="contained"
               onClick={() => navigate("/payroll/adjustments")}
             >
               {t("common.back")}
-            </Button>
-          </Box>
+            </Button>} />
         </SectionCard>
-      </Box>
+      </PageShell>
     );
   }
 
   return (
-    <Box sx={{ maxWidth: 900 }}>
+    <PageShell width="form">
       <PageHeader
         title={t("adjustment.createTitle")}
         subtitle={t("adjustment.createSubtitle")}
@@ -135,7 +183,7 @@ export function CreatePayrollAdjustmentPage() {
             variant="outlined"
             onClick={() => navigate("/payroll/adjustments")}
             disabled={isSubmitting}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
+            sx={{ color: "text.secondary" }}
           >
             {t("common.cancel")}
           </Button>
@@ -143,11 +191,7 @@ export function CreatePayrollAdjustmentPage() {
       />
 
       <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate>
-        {serverError && (
-          <Alert severity="error" sx={{ mb: 3, borderRadius: 2 }}>
-            {serverError}
-          </Alert>
-        )}
+        {serverError && <FormError message={serverError} />}
 
         <SectionCard
           title={t("adjustment.adjustmentInformation")}
@@ -155,51 +199,141 @@ export function CreatePayrollAdjustmentPage() {
         >
           <Grid container spacing={3}>
             <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField
-                label={t("adjustment.employeeId")}
-                type="number"
-                fullWidth
-                disabled={isSubmitting}
-                error={!!errors.employeeId}
-                helperText={errors.employeeId?.message}
-                {...register("employeeId", { valueAsNumber: true })}
+              <Controller
+                name="employeeId"
+                control={control}
+                render={({ field }) => (
+                  <Autocomplete
+                    options={employees}
+                    getOptionLabel={(option) => option.text}
+                    isOptionEqualToValue={(option, value) =>
+                      Number(option.value) === Number(value.value)
+                    }
+                    value={
+                      employees.find(
+                        (employee) => Number(employee.value) === field.value,
+                      ) ?? null
+                    }
+                    onChange={(_event, newValue) => {
+                      field.onChange(
+                        newValue ? Number(newValue.value) : 0,
+                      );
+                    }}
+                    loading={employeesLoading}
+                    disabled={isSubmitting}
+                    noOptionsText={employeeNoOptionsText}
+                    loadingText={t("common.loading")}
+                    renderInput={(params) => (
+                      <TextField
+                        {...params}
+                        label={t("adjustment.employeeId")}
+                        error={!!errors.employeeId}
+                        helperText={employeeHelperText}
+                        placeholder={t("common.search")}
+                      />
+                    )}
+                  />
+                )}
               />
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
-              <FormControl fullWidth error={!!errors.payrollPeriodId}>
-                <InputLabel>{t("adjustment.payrollPeriod")}</InputLabel>
-                <Select
-                  value={watch("payrollPeriodId") ?? ""}
-                  label={t("adjustment.payrollPeriod")}
-                  onChange={(e) =>
-                    setValue("payrollPeriodId", e.target.value as number)
-                  }
-                  disabled={isSubmitting}
+              {periodsLoading ? (
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 1,
+                    minHeight: 56,
+                  }}
                 >
-                  {periods?.data?.map((p) => (
-                    <MenuItem key={p.id} value={p.id}>
-                      {p.year}/{String(p.month).padStart(2, "0")}
-                    </MenuItem>
-                  ))}
-                </Select>
-                {errors.payrollPeriodId && (
-                  <Typography variant="caption" color="error" sx={{ mt: 0.5, ml: 1.5 }}>
-                    {errors.payrollPeriodId.message}
+                  <CircularProgress size={20} />
+                  <Typography variant="body2" color="text.secondary">
+                    {t("common.loading")}
                   </Typography>
-                )}
-              </FormControl>
+                </Box>
+              ) : periodsError ? (
+                <Box
+                  sx={{
+                    display: "flex",
+                    flexDirection: "column",
+                    minHeight: 56,
+                    justifyContent: "center",
+                  }}
+                >
+                  <Typography variant="body2" color="error" role="alert">
+                    {t("adjustment.periodLoadError")}
+                  </Typography>
+                  {errors.payrollPeriodId && (
+                    <Typography variant="caption" color="error" sx={{ mt: 0.5 }}>
+                      {errors.payrollPeriodId.message}
+                    </Typography>
+                  )}
+                </Box>
+              ) : openPeriods.length === 0 ? (
+                <Box
+                  sx={{
+                    display: "flex",
+                    flexDirection: "column",
+                    minHeight: 56,
+                    justifyContent: "center",
+                  }}
+                >
+                  <Typography variant="body2" color="text.secondary" role="status">
+                    {t("adjustment.noOpenPeriods")}
+                  </Typography>
+                  {errors.payrollPeriodId && (
+                    <Typography variant="caption" color="error" sx={{ mt: 0.5 }}>
+                      {errors.payrollPeriodId.message}
+                    </Typography>
+                  )}
+                </Box>
+              ) : (
+                <FormControl fullWidth error={!!errors.payrollPeriodId}>
+                  <InputLabel>{t("adjustment.payrollPeriod")}</InputLabel>
+                  <Select
+                    value={watchPayrollPeriodId ?? ""}
+                    label={t("adjustment.payrollPeriod")}
+                    onChange={(e) =>
+                      setValue("payrollPeriodId", Number(e.target.value))
+                    }
+                    disabled={isSubmitting}
+                  >
+                    {openPeriods.map((p) => (
+                      <MenuItem key={p.id} value={p.id}>
+                        {p.year}/{String(p.month).padStart(2, "0")}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                  {errors.payrollPeriodId && (
+                    <Typography variant="caption" color="error" sx={{ mt: 0.5, ms: 1.5 }}>
+                      {errors.payrollPeriodId.message}
+                    </Typography>
+                  )}
+                </FormControl>
+              )}
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
               <FormControl fullWidth error={!!errors.salaryComponentId}>
-                <InputLabel>{t("adjustment.salaryComponent")}</InputLabel>
+                <InputLabel shrink>
+                  {t("adjustment.salaryComponentOptional")}
+                </InputLabel>
                 <Select
-                  value={watch("salaryComponentId") ?? ""}
-                  label={t("adjustment.salaryComponent")}
-                  onChange={(e) =>
-                    setValue("salaryComponentId", e.target.value as number)
-                  }
+                  value={watchSalaryComponentId ?? ""}
+                  label={t("adjustment.salaryComponentOptional")}
+                  displayEmpty
+                  onChange={(e) => {
+                    const selected = e.target.value as string | number;
+                    setValue(
+                      "salaryComponentId",
+                      selected === "" ? null : Number(selected),
+                      { shouldValidate: true },
+                    );
+                  }}
                   disabled={isSubmitting}
                 >
+                  <MenuItem value="">
+                    <em>{t("adjustment.salaryComponentNone")}</em>
+                  </MenuItem>
                   {components?.data?.map((c) => (
                     <MenuItem key={c.id} value={c.id}>
                       {c.code} — {c.nameEn}
@@ -207,7 +341,7 @@ export function CreatePayrollAdjustmentPage() {
                   ))}
                 </Select>
                 {errors.salaryComponentId && (
-                  <Typography variant="caption" color="error" sx={{ mt: 0.5, ml: 1.5 }}>
+                  <Typography variant="caption" color="error" sx={{ mt: 0.5, ms: 1.5 }}>
                     {errors.salaryComponentId.message}
                   </Typography>
                 )}
@@ -219,7 +353,7 @@ export function CreatePayrollAdjustmentPage() {
                 <Select
                   value={watchType}
                   label={t("adjustment.type")}
-                  onChange={(e) => setValue("type", e.target.value as number)}
+                  onChange={(e) => setValue("type", e.target.value)}
                   disabled={isSubmitting}
                 >
                   <MenuItem value={AdjustmentType.Bonus}>
@@ -230,7 +364,7 @@ export function CreatePayrollAdjustmentPage() {
                   </MenuItem>
                 </Select>
                 {errors.type && (
-                  <Typography variant="caption" color="error" sx={{ mt: 0.5, ml: 1.5 }}>
+                  <Typography variant="caption" color="error" sx={{ mt: 0.5, ms: 1.5 }}>
                     {errors.type.message}
                   </Typography>
                 )}
@@ -282,7 +416,7 @@ export function CreatePayrollAdjustmentPage() {
             variant="outlined"
             onClick={() => navigate("/payroll/adjustments")}
             disabled={isSubmitting}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
+            sx={{ color: "text.secondary" }}
           >
             {t("common.cancel")}
           </Button>
@@ -300,6 +434,6 @@ export function CreatePayrollAdjustmentPage() {
           </Button>
         </Box>
       </Box>
-    </Box>
+    </PageShell>
   );
 }

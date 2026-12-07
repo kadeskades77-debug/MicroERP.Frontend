@@ -3,10 +3,7 @@ import type {
   InterviewStatus,
   InterviewType,
 } from "./recruitment.enums";
-import type {
-  PageFilter,
-  RecruitmentPagedResult,
-} from "./recruitmentQuery.types";
+import type { PageFilter } from "./recruitmentQuery.types";
 
 export interface InterviewListDto {
   id: number;
@@ -55,17 +52,6 @@ export interface CreateInterviewDto {
   meetingLink?: string | null;
   location?: string | null;
   roundNumber: number;
-  notes?: string | null;
-}
-
-export interface UpdateInterviewDto {
-  interviewType?: InterviewType;
-  interviewerEmployeeId?: number;
-  scheduledOn?: string;
-  durationMinutes?: number;
-  meetingLink?: string | null;
-  location?: string | null;
-  roundNumber?: number;
   notes?: string | null;
 }
 
@@ -125,6 +111,3 @@ export interface InterviewFilterDto extends PageFilter {
   interviewerEmployeeId?: number | null;
   status?: InterviewStatus | null;
 }
-
-export type InterviewPagedResult =
-  RecruitmentPagedResult<InterviewListDto>;

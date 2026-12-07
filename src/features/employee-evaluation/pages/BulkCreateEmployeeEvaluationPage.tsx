@@ -1,15 +1,18 @@
-﻿import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import CheckCircle from "@mui/icons-material/CheckCircle";
 import Cancel from "@mui/icons-material/Cancel";
 import Search from "@mui/icons-material/Search";
 import Deselect from "@mui/icons-material/Deselect";
+import ExpandLess from "@mui/icons-material/ExpandLess";
+import ExpandMore from "@mui/icons-material/ExpandMore";
 import {
   Box,
   Button,
   Checkbox,
   Chip,
   CircularProgress,
+  Collapse,
   Divider,
   FormControl,
   FormHelperText,
@@ -22,6 +25,7 @@ import {
   Select,
   TextField,
   Typography,
+  useTheme,
 } from "@mui/material";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -30,18 +34,20 @@ import { useNavigate } from "react-router-dom";
 import { hasPermission, permissions } from "../../../app/authorization";
 import { useTranslation } from "../../../app/i18n";
 import { useSnackbar } from "../../../app/providers/SnackbarContext";
-import { useAppSettings } from "../../../app/providers/AppSettingsContext";
-import { PageHeader, SectionCard, EmptyState } from "../../../components";
+import { semantic } from "../../../app/theme/tokens";
+import { AccessDenied, PageHeader, PageShell, SectionCard, EmptyState } from "../../../components";
 import { useAuthStore } from "../../auth/store/authStore";
-import { useEmployeeLookup } from "../../employee/hooks/useEmployeeLookup";
-import type { LookupDto } from "../../employee/types/employee.types";
+import { useEmployees } from "../../employee/hooks/useEmployees";
 import { useEvaluationPeriods } from "../../evaluation-period/hooks/useEvaluationPeriods";
 import { useEvaluationTemplates } from "../../evaluation-template/hooks/useEvaluationTemplates";
 import { EvaluationPeriodStatus } from "../../evaluation-period/types/evaluationPeriod.types";
+import { useEvaluationTemplate } from "../../evaluation-template/hooks/useEvaluationTemplate";
+import { EvaluationCriterionSource } from "../../evaluation-template/types/evaluationTemplate.types";
 import { useBulkCreateEmployeeEvaluation } from "../hooks/useBulkCreateEmployeeEvaluation";
 import {
   bulkCreateEmployeeEvaluationSchema,
   type BulkCreateEmployeeEvaluationFormData,
+  type BulkCreateManualCriterionInput,
 } from "../schemas/employeeEvaluationSchemas";
 import type { BulkCreateEmployeeEvaluationResultDto } from "../types/employeeEvaluation.types";
 
@@ -50,7 +56,9 @@ export function BulkCreateEmployeeEvaluationPage() {
   const navigate = useNavigate();
   const { showError, showSuccess } = useSnackbar();
   const { currentUser } = useAuthStore();
-  const { language } = useAppSettings();
+  const theme = useTheme();
+  const statusSoft = semantic.statusSoft[theme.palette.mode];
+  const statusOnSoft = semantic.statusOnSoft[theme.palette.mode];
 
   const canCreate = hasPermission(
     currentUser?.permissions,
@@ -60,69 +68,118 @@ export function BulkCreateEmployeeEvaluationPage() {
   const bulkCreateMutation = useBulkCreateEmployeeEvaluation();
   const { data: periodsData, isLoading: periodsLoading } = useEvaluationPeriods();
   const { data: templatesData, isLoading: templatesLoading } = useEvaluationTemplates();
-  const { data: employeesData, isLoading: employeesLoading } = useEmployeeLookup();
+  const { data: employeesData, isLoading: employeesLoading } = useEmployees();
 
-  const periods = periodsData?.data ?? [];
-  const templates = templatesData?.data ?? [];
-  const employees = employeesData?.data ?? [];
+  const employees = useMemo(() => employeesData?.data ?? [], [employeesData]);
+  const employeeById = useMemo(
+    () => new Map(employees.map((employee) => [employee.id, employee])),
+    [employees],
+  );
 
   const openPeriods = useMemo(
-    () => periods.filter((p) => p.status === EvaluationPeriodStatus.Open),
-    [periods],
+    () =>
+      (periodsData?.data ?? []).filter(
+        (p) => p.status === EvaluationPeriodStatus.Open,
+      ),
+    [periodsData],
   );
   const activeTemplates = useMemo(
-    () => templates.filter((t) => t.isActive),
-    [templates],
+    () => (templatesData?.data ?? []).filter((tpl) => tpl.isActive),
+    [templatesData],
   );
 
   const [selectedEmployeeIds, setSelectedEmployeeIds] = useState<number[]>([]);
+  const [expandedEmployeeIds, setExpandedEmployeeIds] = useState<number[]>([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
   const [result, setResult] = useState<BulkCreateEmployeeEvaluationResultDto | null>(null);
 
-  const schema = useMemo(() => bulkCreateEmployeeEvaluationSchema(t), [t]);
+  const { data: templateData, isLoading: templateLoading } =
+    useEvaluationTemplate(selectedTemplateId);
+
+  const manualCriteria = useMemo<BulkCreateManualCriterionInput[]>(
+    () =>
+      (templateData?.data?.criteria ?? [])
+        .filter((criterion) => criterion.source === EvaluationCriterionSource.Manual)
+        .map((criterion) => ({
+          id: criterion.id,
+          name: criterion.name,
+          maxScore: criterion.maxScore,
+        })),
+    [templateData],
+  );
+
+  const schema = useMemo(
+    () => bulkCreateEmployeeEvaluationSchema(t, manualCriteria, selectedEmployeeIds),
+    [t, manualCriteria, selectedEmployeeIds],
+  );
 
   const {
     control,
     handleSubmit,
+    getValues,
+    setValue,
   } = useForm<BulkCreateEmployeeEvaluationFormData>({
     resolver: zodResolver(schema),
     defaultValues: {
       periodId: 0,
       templateId: 0,
-      employeeIds: [],
+      scores: {},
     },
   });
 
+  useEffect(() => {
+    if (manualCriteria.length === 0) return;
+
+    const current = getValues("scores") ?? {};
+    const next: BulkCreateEmployeeEvaluationFormData["scores"] = {};
+
+    for (const employeeId of selectedEmployeeIds) {
+      const employeeKey = String(employeeId);
+      const previous = current[employeeKey] ?? {};
+      const employeeScores: Record<string, string> = {};
+
+      for (const criterion of manualCriteria) {
+        const criterionKey = String(criterion.id);
+        employeeScores[criterionKey] = previous[criterionKey] ?? "";
+      }
+
+      next[employeeKey] = employeeScores;
+    }
+
+    setValue("scores", next);
+  }, [manualCriteria, selectedEmployeeIds, getValues, setValue]);
+
   const filteredEmployees = useMemo(() => {
-    if (!searchQuery.trim()) return employees;
-    const q = searchQuery.toLowerCase();
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return employees;
     return employees.filter(
-      (e) =>
-        e.text.toLowerCase().includes(q) ||
-        (e.nameAr && e.nameAr.includes(q)) ||
-        (e.nameEn && e.nameEn.toLowerCase().includes(q)),
+      (employee) =>
+        employee.fullName.toLowerCase().includes(query) ||
+        employee.departmentName.toLowerCase().includes(query),
     );
   }, [employees, searchQuery]);
 
   const allFilteredSelected =
     filteredEmployees.length > 0 &&
-    filteredEmployees.every((e) => selectedEmployeeIds.includes(Number(e.value)));
-
-  const getLocalizedName = (item: LookupDto): string => {
-    if (language === "ar") return item.nameAr || item.nameEn || item.text;
-    return item.nameEn || item.nameAr || item.text;
-  };
+    filteredEmployees.every((employee) => selectedEmployeeIds.includes(employee.id));
 
   function toggleEmployee(id: number) {
+    const isSelected = selectedEmployeeIds.includes(id);
     setSelectedEmployeeIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+      isSelected ? prev.filter((x) => x !== id) : [...prev, id],
     );
+    setExpandedEmployeeIds((prev) => {
+      if (isSelected) return prev.filter((x) => x !== id);
+      return prev.includes(id) ? prev : [...prev, id];
+    });
   }
 
   function toggleAllFiltered() {
-    const ids = filteredEmployees.map((e) => Number(e.value));
+    const ids = filteredEmployees.map((employee) => employee.id);
     if (allFilteredSelected) {
       setSelectedEmployeeIds((prev) => prev.filter((x) => !ids.includes(x)));
+      setExpandedEmployeeIds((prev) => prev.filter((x) => !ids.includes(x)));
     } else {
       setSelectedEmployeeIds((prev) => [...new Set([...prev, ...ids])]);
     }
@@ -130,19 +187,32 @@ export function BulkCreateEmployeeEvaluationPage() {
 
   function clearSelection() {
     setSelectedEmployeeIds([]);
+    setExpandedEmployeeIds([]);
+  }
+
+  function toggleExpanded(id: number) {
+    setExpandedEmployeeIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
   }
 
   function onSubmit(data: BulkCreateEmployeeEvaluationFormData) {
-    if (selectedEmployeeIds.length === 0) {
-      showError(t("evaluation.atLeastOneEmployee"));
-      return;
-    }
+    const payloadEmployees = selectedEmployeeIds.map((employeeId) => {
+      const employeeScores = data.scores[String(employeeId)] ?? {};
+      return {
+        employeeId,
+        items: manualCriteria.map((criterion) => ({
+          criterionId: criterion.id,
+          score: Number(employeeScores[String(criterion.id)]),
+        })),
+      };
+    });
 
     bulkCreateMutation.mutate(
       {
         periodId: data.periodId,
         templateId: data.templateId,
-        employeeIds: selectedEmployeeIds,
+        employees: payloadEmployees,
       },
       {
         onSuccess: (res) => {
@@ -170,7 +240,7 @@ export function BulkCreateEmployeeEvaluationPage() {
 
   if (!canCreate) {
     return (
-      <Box sx={{ maxWidth: 1000 }}>
+      <PageShell width="detail">
         <PageHeader
           title={t("evaluation.bulkCreateTitle")}
           breadcrumbs={[
@@ -178,17 +248,13 @@ export function BulkCreateEmployeeEvaluationPage() {
             { label: t("evaluation.bulkCreateTitle") },
           ]}
         />
-        <SectionCard sx={{ p: 4, textAlign: "center" }}>
-          <Typography variant="body1" color="text.secondary">
-            {t("common.accessDenied")}
-          </Typography>
-        </SectionCard>
-      </Box>
+        <SectionCard><AccessDenied /></SectionCard>
+      </PageShell>
     );
   }
 
   return (
-    <Box sx={{ maxWidth: 1000 }}>
+    <PageShell width="detail">
       <PageHeader
         title={t("evaluation.bulkCreateTitle")}
         subtitle={t("evaluation.bulkCreateTitle")}
@@ -198,7 +264,14 @@ export function BulkCreateEmployeeEvaluationPage() {
         ]}
       />
 
-      <form onSubmit={handleSubmit(onSubmit)}>
+      <form
+        noValidate
+        onSubmit={(event) => {
+          void handleSubmit(onSubmit, () => {
+            setExpandedEmployeeIds(selectedEmployeeIds);
+          })(event);
+        }}
+      >
         <SectionCard sx={{ mb: 3 }}>
           <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 600 }}>
             {t("evaluation.period")} & {t("evaluation.template")}
@@ -244,6 +317,10 @@ export function BulkCreateEmployeeEvaluationPage() {
                     label={t("evaluation.template")}
                     value={field.value || ""}
                     disabled={templatesLoading}
+                    onChange={(event) => {
+                      field.onChange(event);
+                      setSelectedTemplateId(Number(event.target.value));
+                    }}
                   >
                     <MenuItem value={0} disabled>
                       {templatesLoading ? t("common.loading") : t("evaluationTemplate.noTemplates")}
@@ -288,8 +365,12 @@ export function BulkCreateEmployeeEvaluationPage() {
             placeholder={t("common.search")}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            InputProps={{
-              startAdornment: <Search fontSize="small" sx={{ mr: 1, color: "text.secondary" }} />,
+            slotProps={{
+              input: {
+                startAdornment: (
+                  <Search fontSize="small" sx={{ me: 1, color: "text.secondary" }} />
+                ),
+              },
             }}
             sx={{ mb: 2 }}
           />
@@ -303,7 +384,7 @@ export function BulkCreateEmployeeEvaluationPage() {
             </Box>
           ) : filteredEmployees.length === 0 ? (
             <EmptyState
-              title={t("evaluation.noEvaluations")}
+              title={t("employee.noEmployeesFiltered")}
               description={t("common.noData")}
             />
           ) : (
@@ -315,7 +396,7 @@ export function BulkCreateEmployeeEvaluationPage() {
                       edge="start"
                       checked={allFilteredSelected}
                       indeterminate={
-                        filteredEmployees.some((e) => selectedEmployeeIds.includes(Number(e.value))) &&
+                        filteredEmployees.some((employee) => selectedEmployeeIds.includes(employee.id)) &&
                         !allFilteredSelected
                       }
                       tabIndex={-1}
@@ -324,7 +405,9 @@ export function BulkCreateEmployeeEvaluationPage() {
                   </ListItemIcon>
                   <ListItemText
                     primary={t("common.all")}
-                    primaryTypographyProps={{ variant: "body2", fontWeight: 600 }}
+                    slotProps={{
+                      primary: { variant: "body2", sx: { fontWeight: 600 } },
+                    }}
                   />
                 </ListItemButton>
               </Box>
@@ -340,13 +423,12 @@ export function BulkCreateEmployeeEvaluationPage() {
                 }}
               >
                 {filteredEmployees.map((employee) => {
-                  const id = Number(employee.value);
-                  const isSelected = selectedEmployeeIds.includes(id);
+                  const isSelected = selectedEmployeeIds.includes(employee.id);
                   return (
                     <ListItemButton
-                      key={employee.value}
+                      key={employee.id}
                       dense
-                      onClick={() => toggleEmployee(id)}
+                      onClick={() => toggleEmployee(employee.id)}
                       selected={isSelected}
                     >
                       <ListItemIcon sx={{ minWidth: 32 }}>
@@ -358,8 +440,9 @@ export function BulkCreateEmployeeEvaluationPage() {
                         />
                       </ListItemIcon>
                       <ListItemText
-                        primary={getLocalizedName(employee)}
-                        primaryTypographyProps={{ variant: "body2" }}
+                        primary={employee.fullName}
+                        secondary={employee.departmentName}
+                        slotProps={{ primary: { variant: "body2" } }}
                       />
                     </ListItemButton>
                   );
@@ -369,11 +452,128 @@ export function BulkCreateEmployeeEvaluationPage() {
           )}
         </SectionCard>
 
+        <SectionCard sx={{ mb: 3 }}>
+          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2 }}>
+            <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+              {t("evaluation.bulkScoresTitle")}
+            </Typography>
+            <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
+              {templateLoading && selectedTemplateId > 0 && (
+                <CircularProgress size={16} />
+              )}
+              <Chip
+                label={`${selectedEmployeeIds.length} / ${employees.length}`}
+                size="small"
+                color={selectedEmployeeIds.length > 0 ? "primary" : "default"}
+              />
+            </Box>
+          </Box>
+
+          {selectedEmployeeIds.length === 0 ? (
+            <EmptyState
+              title={t("evaluation.bulkNoEmployeesSelected")}
+              description={t("evaluation.bulkSelectEmployeeHint")}
+            />
+          ) : selectedTemplateId === 0 ? (
+            <EmptyState
+              title={t("evaluation.bulkSelectTemplateFirst")}
+              description={t("evaluation.bulkSelectTemplateHint")}
+            />
+          ) : templateLoading ? (
+            <Box sx={{ py: 4, textAlign: "center" }}>
+              <CircularProgress size={24} />
+            </Box>
+          ) : manualCriteria.length === 0 ? (
+            <EmptyState
+              title={t("evaluation.bulkNoManualCriteria")}
+              description={t("evaluation.bulkNoManualCriteriaHint")}
+            />
+          ) : (
+            selectedEmployeeIds.map((employeeId) => {
+              const employee = employeeById.get(employeeId);
+              const isExpanded = expandedEmployeeIds.includes(employeeId);
+              return (
+                <Box
+                  key={employeeId}
+                  sx={{ border: 1, borderColor: "divider", borderRadius: 1, mb: 1, overflow: "hidden" }}
+                >
+                  <ListItemButton
+                    onClick={() => toggleExpanded(employeeId)}
+                    sx={{ px: 2, py: 1 }}
+                    selected={isExpanded}
+                    aria-expanded={isExpanded}
+                  >
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                        {employee?.fullName}
+                      </Typography>
+                      {employee?.departmentName && (
+                        <Typography variant="caption" color="text.secondary">
+                          {employee.departmentName}
+                        </Typography>
+                      )}
+                    </Box>
+                    {isExpanded ? (
+                      <ExpandLess fontSize="small" />
+                    ) : (
+                      <ExpandMore fontSize="small" />
+                    )}
+                  </ListItemButton>
+                  <Collapse in={isExpanded} timeout="auto">
+                    <Box
+                      sx={{
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 2,
+                        px: 2,
+                        py: 2,
+                        borderTop: 1,
+                        borderColor: "divider",
+                      }}
+                    >
+                      {manualCriteria.map((criterion) => (
+                        <Controller
+                          key={criterion.id}
+                          name={`scores.${employeeId}.${criterion.id}`}
+                          control={control}
+                          render={({ field, fieldState }) => (
+                            <TextField
+                              {...field}
+                              size="small"
+                              type="number"
+                              label={criterion.name}
+                              value={field.value ?? ""}
+                              error={!!fieldState.error}
+                              helperText={
+                                fieldState.error?.message ??
+                                t("evaluation.bulkMaxScore", {
+                                  max: String(criterion.maxScore),
+                                })
+                              }
+                              slotProps={{
+                                htmlInput: {
+                                  min: 0,
+                                  max: criterion.maxScore,
+                                  step: "any",
+                                },
+                              }}
+                            />
+                          )}
+                        />
+                      ))}
+                    </Box>
+                  </Collapse>
+                </Box>
+              );
+            })
+          )}
+        </SectionCard>
+
         <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1.5 }}>
           <Button
             variant="outlined"
             onClick={() => void navigate("/employee-evaluations")}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
+            sx={{ color: "text.secondary" }}
           >
             {t("common.cancel")}
           </Button>
@@ -403,11 +603,11 @@ export function BulkCreateEmployeeEvaluationPage() {
               <Typography variant="h4" sx={{ fontWeight: 700 }}>{result.totalRequested}</Typography>
               <Typography variant="caption" color="text.secondary">{t("evaluation.bulkTotalRequested")}</Typography>
             </Box>
-            <Box sx={{ flex: "1 1 120px", textAlign: "center", p: 2, borderRadius: 1, border: 1, borderColor: "success.main", bgcolor: "success.light", color: "success.contrastText" }}>
+            <Box sx={{ flex: "1 1 120px", textAlign: "center", p: 2, borderRadius: 1, border: 1, borderColor: "success.main", bgcolor: statusSoft.success, color: statusOnSoft.success }}>
               <Typography variant="h4" sx={{ fontWeight: 700 }}>{result.createdCount}</Typography>
               <Typography variant="caption">{t("evaluation.bulkCreated")}</Typography>
             </Box>
-            <Box sx={{ flex: "1 1 120px", textAlign: "center", p: 2, borderRadius: 1, border: 1, borderColor: result.skippedCount > 0 ? "warning.main" : "divider", bgcolor: result.skippedCount > 0 ? "warning.light" : "background.paper" }}>
+            <Box sx={{ flex: "1 1 120px", textAlign: "center", p: 2, borderRadius: 1, border: 1, borderColor: result.skippedCount > 0 ? "warning.main" : "divider", bgcolor: result.skippedCount > 0 ? statusSoft.warning : "background.paper", color: result.skippedCount > 0 ? statusOnSoft.warning : "text.primary" }}>
               <Typography variant="h4" sx={{ fontWeight: 700 }}>{result.skippedCount}</Typography>
               <Typography variant="caption">{t("evaluation.bulkSkipped")}</Typography>
             </Box>
@@ -415,7 +615,7 @@ export function BulkCreateEmployeeEvaluationPage() {
 
           {result.created.length > 0 && (
             <Box sx={{ mb: 2 }}>
-              <Typography variant="body2" sx={{ fontWeight: 600, mb: 1, color: "success.main" }}>
+              <Typography variant="body2" sx={{ fontWeight: 600, mb: 1, color: statusOnSoft.success }}>
                 {t("evaluation.bulkCreated")} ({result.createdCount})
               </Typography>
               {result.created.map((item) => (
@@ -429,7 +629,7 @@ export function BulkCreateEmployeeEvaluationPage() {
 
           {result.skipped.length > 0 && (
             <Box>
-              <Typography variant="body2" sx={{ fontWeight: 600, mb: 1, color: "warning.main" }}>
+              <Typography variant="body2" sx={{ fontWeight: 600, mb: 1, color: statusOnSoft.warning }}>
                 {t("evaluation.bulkSkipped")} ({result.skippedCount})
               </Typography>
               {result.skipped.map((item) => (
@@ -447,6 +647,6 @@ export function BulkCreateEmployeeEvaluationPage() {
           )}
         </SectionCard>
       )}
-    </Box>
+    </PageShell>
   );
 }

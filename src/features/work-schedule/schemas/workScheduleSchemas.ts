@@ -141,7 +141,7 @@ export function updateWorkScheduleSchema(t: TFunction) {
         return true;
       },
       {
-        message: t("workSchedule.secondShiftsMustBeProvidedTogether"),
+        message: t("workSchedule.secondShiftAfterFirst"),
         path: ["secondShiftStart"],
       },
     );

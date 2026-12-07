@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 
+import { positionKeys } from "../../position/query-keys";
 import { getPositionLookup } from "../api/employeeApi";
-import { employeeKeys } from "../query-keys";
 
 export function usePositionLookup() {
   return useQuery({
-    queryKey: employeeKeys.positionLookup(),
+    queryKey: positionKeys.lookup(),
     queryFn: getPositionLookup,
   });
 }

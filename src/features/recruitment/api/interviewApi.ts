@@ -8,7 +8,6 @@ import type {
   InterviewListDto,
   NoShowInterviewDto,
   RescheduleInterviewDto,
-  UpdateInterviewDto,
 } from "../types/interview.types";
 import {
   normalizeInterviewStatus,
@@ -112,17 +111,6 @@ export async function createInterview(
       data: normalizeDto(response.data.data),
     };
   }
-  return response.data;
-}
-
-export async function updateInterview(
-  id: number,
-  dto: UpdateInterviewDto,
-): Promise<ApiResult<null>> {
-  const response = await apiClient.patch<ApiResult<null>>(
-    `/Interview/${id}`,
-    dto,
-  );
   return response.data;
 }
 

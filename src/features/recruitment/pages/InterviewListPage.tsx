@@ -8,7 +8,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TablePagination,
   TableRow,
@@ -23,9 +22,13 @@ import { permissions } from "../../../app/authorization";
 import { useTranslation } from "../../../app/i18n";
 import {
   EmptyState,
+  FilterBar,
   LoadingSkeleton,
   PageError,
+  SearchField,
+  TableRegion,
 } from "../../../components";
+import { rowKeyboardProps } from "../../../components/tableRowKeyboard";
 import { RecruitmentPageAccess, RecruitmentStatusBadge } from "../components";
 import { INTERVIEW_STATUS_OPTIONS } from "../constants/recruitmentConstants";
 import { useInterviews } from "../hooks/useInterviews";
@@ -69,30 +72,13 @@ export function InterviewListPage() {
         { label: t("recruitment.interviews.title") },
       ]}
     >
-      <Box
-        sx={{
-          p: 2.5,
-          borderBottom: 1,
-          borderColor: "divider",
-          display: "flex",
-          gap: 2,
-          alignItems: "center",
-          flexWrap: "wrap",
-        }}
-      >
-        <TextField
-          size="small"
+      <FilterBar sx={{ gap: 2, alignItems: "center" }}>
+        <SearchField
           placeholder={t("recruitment.common.searchPlaceholder")}
           value={searchText}
-          onChange={(event) => {
-            setSearchText(event.target.value);
+          onChange={(value) => {
+            setSearchText(value);
             setPage(0);
-          }}
-          sx={{
-            minWidth: { xs: "100%", sm: 280 },
-            "& .MuiOutlinedInput-root": {
-              backgroundColor: "background.default",
-            },
           }}
         />
         <FormControl size="small" sx={{ minWidth: 180 }}>
@@ -159,7 +145,7 @@ export function InterviewListPage() {
             />
           </Tooltip>
         )}
-      </Box>
+      </FilterBar>
 
       {isLoading && <LoadingSkeleton rows={5} columns={7} />}
 
@@ -178,7 +164,7 @@ export function InterviewListPage() {
 
       {!isLoading && !isError && interviews.length > 0 && (
         <>
-          <TableContainer sx={{ overflowX: "auto" }}>
+          <TableRegion label={t("recruitment.interviews.title")}>
             <Table sx={{ minWidth: { xs: 800, sm: 1100 } }}>
               <TableHead>
                 <TableRow>
@@ -201,6 +187,9 @@ export function InterviewListPage() {
                     key={interview.id}
                     hover
                     sx={{ cursor: "pointer" }}
+                    {...rowKeyboardProps(() =>
+                      navigate(`/recruitment/interviews/${interview.id}`),
+                    )}
                     onClick={() =>
                       navigate(`/recruitment/interviews/${interview.id}`)
                     }
@@ -269,7 +258,7 @@ export function InterviewListPage() {
                 ))}
               </TableBody>
             </Table>
-          </TableContainer>
+          </TableRegion>
 
           <TablePagination
             component="div"

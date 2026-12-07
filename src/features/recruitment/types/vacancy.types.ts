@@ -2,10 +2,7 @@ import type {
   EmploymentType,
   VacancyStatus,
 } from "./recruitment.enums";
-import type {
-  PageFilter,
-  RecruitmentPagedResult,
-} from "./recruitmentQuery.types";
+import type { PageFilter } from "./recruitmentQuery.types";
 
 export interface JobVacancyListDto {
   id: number;
@@ -90,6 +87,3 @@ export interface UpdateJobVacancyDto {
 }
 
 export type JobVacancyFilterDto = PageFilter;
-
-export type JobVacancyPagedResult =
-  RecruitmentPagedResult<JobVacancyListDto>;

@@ -4,9 +4,17 @@ import {
   Divider,
   Typography,
 } from "@mui/material";
+import { useId } from "react";
+
+import {
+  componentTokens,
+  spacingScale,
+  typeScale,
+} from "../app/theme/tokens";
 
 interface SectionCardProps {
   title?: string;
+  titleComponent?: React.ElementType;
   subtitle?: string;
   action?: React.ReactNode;
   children: React.ReactNode;
@@ -16,19 +24,28 @@ interface SectionCardProps {
 
 export function SectionCard({
   title,
+  titleComponent = "h6",
   subtitle,
   action,
   children,
   noPadding = false,
   sx,
 }: SectionCardProps) {
+  const titleId = useId();
+
   return (
     <Card
       elevation={0}
+      // Named grouping (not a landmark) so the visible title is programmatically
+      // tied to everything it heads without adding one region per card.
+      role={title ? "group" : undefined}
+      aria-labelledby={title ? titleId : undefined}
       sx={{
         border: 1,
         borderColor: "divider",
-        borderRadius: 3,
+        // px string: numeric `sx` borderRadius is multiplied by
+        // theme.shape.borderRadius (8), which would render 96px.
+        borderRadius: `${componentTokens.card.radius}px`,
         ...sx,
       }}
     >
@@ -39,17 +56,20 @@ export function SectionCard({
               display: "flex",
               justifyContent: "space-between",
               alignItems: "center",
-              px: 3,
-              py: 2,
+              gap: 2,
+              px: `${spacingScale.xl}px`,
+              py: `${spacingScale.lg}px`,
             }}
           >
-            <Box>
+            <Box sx={{ minWidth: 0 }}>
               {title && (
                 <Typography
+                  id={titleId}
                   variant="h6"
+                  component={titleComponent}
                   sx={{
-                    fontWeight: 600,
-                    fontSize: "0.9375rem",
+                    fontWeight: typeScale.cardTitle.fontWeight,
+                    fontSize: typeScale.cardTitle.fontSize,
                   }}
                 >
                   {title}
@@ -68,12 +88,12 @@ export function SectionCard({
                 </Typography>
               )}
             </Box>
-            {action && <Box>{action}</Box>}
+            {action && <Box sx={{ flexShrink: 0 }}>{action}</Box>}
           </Box>
           <Divider sx={{ borderColor: "divider" }} />
         </>
       )}
-      <Box sx={{ p: noPadding ? 0 : 3 }}>{children}</Box>
+      <Box sx={{ p: noPadding ? 0 : `${spacingScale.xl}px` }}>{children}</Box>
     </Card>
   );
 }

@@ -19,7 +19,7 @@ export function createPositionSchema(t: TFunction) {
       .min(1, t("common.required"))
       .max(150, t("common.stringMax", { max: "150" })),
     assignmentType: z.nativeEnum(PositionAssignmentType, {
-      errorMap: () => ({ message: t("common.required") }),
+      message: t("common.required"),
     }),
     description: z
       .string()

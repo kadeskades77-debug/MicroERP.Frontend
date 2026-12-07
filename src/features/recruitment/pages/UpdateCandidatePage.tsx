@@ -1,9 +1,14 @@
-import { Box, Button } from "@mui/material";
+import { Button } from "@mui/material";
 import { useNavigate, useParams } from "react-router-dom";
 
 import { hasPermission, permissions } from "../../../app/authorization";
 import { useTranslation } from "../../../app/i18n";
-import { PageError, PageHeader, PageLoading } from "../../../components";
+import {
+  PageError,
+  PageHeader,
+  PageLoading,
+  PageShell,
+} from "../../../components";
 import { useAuthStore } from "../../auth/store/authStore";
 import { CandidateForm, RecruitmentAccessDenied } from "../components";
 import { useCandidate } from "../hooks/useCandidates";
@@ -43,18 +48,18 @@ export function UpdateCandidatePage() {
 
   if (isError || !data?.data) {
     return (
-      <Box sx={{ maxWidth: 1000 }}>
+      <PageShell width="detail">
         <PageHeader
           title={t("recruitment.candidates.editTitle")}
           breadcrumbs={breadcrumbs}
         />
         <PageError message={error?.message ?? t("recruitment.common.loadError")} />
-      </Box>
+      </PageShell>
     );
   }
 
   return (
-    <Box sx={{ maxWidth: 1000 }}>
+    <PageShell width="detail">
       <PageHeader
         title={t("recruitment.candidates.editTitle")}
         subtitle={t("recruitment.candidates.editSubtitle")}
@@ -63,13 +68,13 @@ export function UpdateCandidatePage() {
           <Button
             variant="outlined"
             onClick={() => navigate(`/recruitment/candidates/${candidateId}`)}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
+            sx={{ color: "text.secondary" }}
           >
             {t("common.cancel")}
           </Button>
         }
       />
       <CandidateForm candidate={data.data} />
-    </Box>
+    </PageShell>
   );
 }

@@ -16,6 +16,9 @@ export function useTransferEmployee() {
       void queryClient.invalidateQueries({
         queryKey: employeeKeys.lists(),
       });
+      void queryClient.invalidateQueries({
+        queryKey: employeeKeys.summary(),
+      });
     },
   });
 }

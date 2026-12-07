@@ -4,11 +4,9 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TablePagination,
   TableRow,
-  TextField,
   Tooltip,
   Typography,
 } from "@mui/material";
@@ -20,8 +18,11 @@ import { useSnackbar } from "../../../app/providers/SnackbarContext";
 import {
   ConfirmDialog,
   EmptyState,
+  FilterBar,
   LoadingSkeleton,
   PageError,
+  SearchField,
+  TableRegion,
 } from "../../../components";
 import { useAuthStore } from "../../auth/store/authStore";
 import { RecruitmentPageAccess, RecruitmentStatusBadge } from "../components";
@@ -86,23 +87,16 @@ export function DeletedVacancyListPage() {
         { label: t("recruitment.common.deleted") },
       ]}
     >
-      <Box sx={{ p: 2.5, borderBottom: 1, borderColor: "divider" }}>
-        <TextField
-          size="small"
+      <FilterBar>
+        <SearchField
           placeholder={t("recruitment.common.searchPlaceholder")}
           value={searchText}
-          onChange={(event) => {
-            setSearchText(event.target.value);
+          onChange={(value) => {
+            setSearchText(value);
             setPage(0);
           }}
-          sx={{
-            minWidth: { xs: "100%", sm: 320 },
-            "& .MuiOutlinedInput-root": {
-              backgroundColor: "background.default",
-            },
-          }}
         />
-      </Box>
+      </FilterBar>
 
       {isLoading && <LoadingSkeleton rows={5} columns={5} />}
 
@@ -121,7 +115,7 @@ export function DeletedVacancyListPage() {
 
       {!isLoading && !isError && vacancies.length > 0 && (
         <>
-          <TableContainer sx={{ overflowX: "auto" }}>
+          <TableRegion label={t("recruitment.vacancies.deletedTitle")}>
             <Table sx={{ minWidth: { xs: 600, sm: 900 } }}>
               <TableHead>
                 <TableRow>
@@ -174,7 +168,7 @@ export function DeletedVacancyListPage() {
                             onClick={() => setRestoreTarget(vacancy)}
                             sx={{ color: "success.main" }}
                           >
-                            ↩
+                            ↺
                           </IconButton>
                         </Tooltip>
                       )}
@@ -183,7 +177,7 @@ export function DeletedVacancyListPage() {
                 ))}
               </TableBody>
             </Table>
-          </TableContainer>
+          </TableRegion>
 
           <TablePagination
             component="div"

@@ -6,8 +6,10 @@ import {
   Drawer,
   Typography,
 } from "@mui/material";
+import { useId } from "react";
 
-import { useTranslation } from "../../../app/i18n";
+import { formatDateTime, useTranslation } from "../../../app/i18n";
+import { DetailRow, PageError } from "../../../components";
 import { useAuditLog } from "../hooks/useAuditLog";
 
 interface AuditLogDetailDrawerProps {
@@ -52,33 +54,14 @@ function filterSensitiveValues(
   return filtered;
 }
 
-function DetailRow({
-  label,
-  value,
-}: {
-  label: string;
-  value: React.ReactNode;
-}) {
-  return (
-    <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5, mb: 2 }}>
-      <Typography
-        variant="caption"
-        sx={{ color: "text.secondary", fontWeight: 600 }}
-      >
-        {label}
-      </Typography>
-      <Typography variant="body2">{value ?? "—"}</Typography>
-    </Box>
-  );
-}
-
 export function AuditLogDetailDrawer({
   open,
   auditLogId,
   onClose,
 }: AuditLogDetailDrawerProps) {
   const { t } = useTranslation();
-  const { data, isLoading } = useAuditLog(auditLogId ?? 0);
+  const { data, isLoading, isError, error } = useAuditLog(auditLogId ?? 0);
+  const titleId = useId();
 
   const detail = data?.data;
 
@@ -89,6 +72,7 @@ export function AuditLogDetailDrawer({
       onClose={onClose}
       slotProps={{
         paper: {
+          "aria-labelledby": titleId,
           sx: {
             width: { xs: "100%", sm: 480 },
             maxWidth: "100vw",
@@ -97,7 +81,7 @@ export function AuditLogDetailDrawer({
       }}
     >
       <Box sx={{ p: 3 }}>
-        <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>
+        <Typography id={titleId} variant="h6" sx={{ fontWeight: 700, mb: 1 }}>
           {t("auditLogs.detailTitle")}
         </Typography>
         <Typography
@@ -110,21 +94,30 @@ export function AuditLogDetailDrawer({
         <Divider sx={{ mb: 3 }} />
 
         {isLoading ? (
-          <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
+          <Box
+            role="status"
+            aria-label={t("common.loading")}
+            sx={{ display: "flex", justifyContent: "center", py: 6 }}
+          >
             <CircularProgress size={24} />
           </Box>
+        ) : isError ? (
+          <PageError message={error?.message ?? t("auditLogs.loadError")} />
         ) : detail ? (
           <>
             <DetailRow
               label={t("auditLogs.dateTime")}
-              value={new Date(detail.createdOn).toLocaleString()}
+              value={formatDateTime(detail.createdOn)}
+              sx={{ mb: 2 }}
             />
             <DetailRow
               label={t("auditLogs.user")}
-              value={detail.userName ?? "System"}
+              value={detail.userName ?? t("activity.system")}
+              sx={{ mb: 2 }}
             />
             <DetailRow
               label={t("auditLogs.action")}
+              sx={{ mb: 2 }}
               value={
                 <Chip
                   label={detail.action}
@@ -145,17 +138,21 @@ export function AuditLogDetailDrawer({
             <DetailRow
               label={t("auditLogs.entity")}
               value={detail.entityName}
+              sx={{ mb: 2 }}
             />
             <DetailRow
               label={t("auditLogs.entityId")}
               value={detail.entityId ?? "—"}
+              sx={{ mb: 2 }}
             />
             <DetailRow
               label={t("auditLogs.ipAddress")}
-              value={detail.ipAddress ?? "—"}
+              value={detail.ipAddress ? <span dir="ltr">{detail.ipAddress}</span> : "—"}
+              sx={{ mb: 2 }}
             />
             <DetailRow
               label={t("auditLogs.userAgent")}
+              sx={{ mb: 2 }}
               value={
                 <Typography
                   variant="body2"
@@ -165,77 +162,73 @@ export function AuditLogDetailDrawer({
                     fontSize: "0.8125rem",
                   }}
                 >
-                  {detail.userAgent ?? "—"}
+                  <span dir="ltr">{detail.userAgent ?? "—"}</span>
                 </Typography>
               }
             />
 
             {detail.oldValues && (
-              <Box sx={{ mb: 2 }}>
-                <Typography
-                  variant="caption"
-                  sx={{ color: "text.secondary", fontWeight: 600, display: "block", mb: 0.5 }}
-                >
-                  {t("auditLogs.oldValues")}
-                </Typography>
-                <Box
-                  component="pre"
-                  sx={{
-                    p: 1.5,
-                    borderRadius: 1,
-                    backgroundColor: "action.hover",
-                    fontFamily: "monospace",
-                    fontSize: "0.8125rem",
-                    overflow: "auto",
-                    maxHeight: 200,
-                    whiteSpace: "pre-wrap",
-                    wordBreak: "break-all",
-                    m: 0,
-                  }}
-                >
-                  {JSON.stringify(
-                    filterSensitiveValues(
-                      parseJsonSafe(detail.oldValues),
-                    ),
-                    null,
-                    2,
-                  )}
-                </Box>
-              </Box>
+              <DetailRow
+                label={t("auditLogs.oldValues")}
+                sx={{ mb: 2 }}
+                value={
+                  <Box
+                    component="pre"
+                    sx={{
+                      p: 1.5,
+                      borderRadius: 1,
+                      backgroundColor: "action.hover",
+                      fontFamily: "monospace",
+                      fontSize: "0.8125rem",
+                      overflow: "auto",
+                      maxHeight: 200,
+                      whiteSpace: "pre-wrap",
+                      wordBreak: "break-all",
+                      m: 0,
+                    }}
+                  >
+                    {JSON.stringify(
+                      filterSensitiveValues(
+                        parseJsonSafe(detail.oldValues),
+                      ),
+                      null,
+                      2,
+                    )}
+                  </Box>
+                }
+              />
             )}
 
             {detail.newValues && (
-              <Box sx={{ mb: 2 }}>
-                <Typography
-                  variant="caption"
-                  sx={{ color: "text.secondary", fontWeight: 600, display: "block", mb: 0.5 }}
-                >
-                  {t("auditLogs.newValues")}
-                </Typography>
-                <Box
-                  component="pre"
-                  sx={{
-                    p: 1.5,
-                    borderRadius: 1,
-                    backgroundColor: "action.hover",
-                    fontFamily: "monospace",
-                    fontSize: "0.8125rem",
-                    overflow: "auto",
-                    maxHeight: 200,
-                    whiteSpace: "pre-wrap",
-                    wordBreak: "break-all",
-                    m: 0,
-                  }}
-                >
-                  {JSON.stringify(
-                    filterSensitiveValues(
-                      parseJsonSafe(detail.newValues),
-                    ),
-                    null,
-                    2,
-                  )}
-                </Box>
-              </Box>
+              <DetailRow
+                label={t("auditLogs.newValues")}
+                sx={{ mb: 2 }}
+                value={
+                  <Box
+                    component="pre"
+                    sx={{
+                      p: 1.5,
+                      borderRadius: 1,
+                      backgroundColor: "action.hover",
+                      fontFamily: "monospace",
+                      fontSize: "0.8125rem",
+                      overflow: "auto",
+                      maxHeight: 200,
+                      whiteSpace: "pre-wrap",
+                      wordBreak: "break-all",
+                      m: 0,
+                    }}
+                  >
+                    {JSON.stringify(
+                      filterSensitiveValues(
+                        parseJsonSafe(detail.newValues),
+                      ),
+                      null,
+                      2,
+                    )}
+                  </Box>
+                }
+              />
             )}
           </>
         ) : (

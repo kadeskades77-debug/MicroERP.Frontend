@@ -1,0 +1,388 @@
+{
+  "group": "g5-access-mgmt",
+  "keys": {
+    "roles.title": {
+      "en": "Roles",
+      "ar": "الأدوار"
+    },
+    "roles.subtitle": {
+      "en": "Manage roles and the permission groups assigned to them.",
+      "ar": "إدارة الأدوار ومجموعات الصلاحيات المعينة لها."
+    },
+    "roles.name": {
+      "en": "Name",
+      "ar": "الاسم"
+    },
+    "roles.description": {
+      "en": "Description",
+      "ar": "الوصف"
+    },
+    "roles.type": {
+      "en": "Type",
+      "ar": "النوع"
+    },
+    "roles.system": {
+      "en": "System",
+      "ar": "النظام"
+    },
+    "roles.custom": {
+      "en": "Custom",
+      "ar": "مخصص"
+    },
+    "roles.permissionGroupsCount": {
+      "en": "Permission Groups",
+      "ar": "مجموعات الصلاحيات"
+    },
+    "roles.permissionGroups": {
+      "en": "Permission Groups",
+      "ar": "مجموعات الصلاحيات"
+    },
+    "roles.noGroups": {
+      "en": "No permission groups assigned",
+      "ar": "لم يتم تعيين مجموعات صلاحيات"
+    },
+    "roles.createRole": {
+      "en": "Create Role",
+      "ar": "إنشاء دور"
+    },
+    "roles.createRoleSubtitle": {
+      "en": "Add a new role to the system.",
+      "ar": "أضف دورًا جديدًا إلى النظام."
+    },
+    "roles.editRole": {
+      "en": "Edit Role",
+      "ar": "تعديل الدور"
+    },
+    "roles.editRoleSubtitle": {
+      "en": "Update the role details.",
+      "ar": "تحديث بيانات الدور."
+    },
+    "roles.roleInformation": {
+      "en": "Role Information",
+      "ar": "بيانات الدور"
+    },
+    "roles.systemRoleNoEdit": {
+      "en": "System roles cannot be edited.",
+      "ar": "لا يمكن تعديل أدوار النظام."
+    },
+    "roles.createSuccess": {
+      "en": "Role created successfully.",
+      "ar": "تم إنشاء الدور بنجاح."
+    },
+    "roles.createError": {
+      "en": "Failed to create the role.",
+      "ar": "فشل إنشاء الدور."
+    },
+    "roles.updateSuccess": {
+      "en": "Role updated successfully.",
+      "ar": "تم تحديث الدور بنجاح."
+    },
+    "roles.updateError": {
+      "en": "Failed to update the role.",
+      "ar": "فشل تحديث الدور."
+    },
+    "roles.deleteRole": {
+      "en": "Delete Role",
+      "ar": "حذف الدور"
+    },
+    "roles.deleteTitle": {
+      "en": "Delete Role",
+      "ar": "حذف الدور"
+    },
+    "roles.deleteMessage": {
+      "en": "Are you sure you want to delete this role?",
+      "ar": "هل أنت متأكد من حذف هذا الدور؟"
+    },
+    "roles.deleteSuccess": {
+      "en": "Role deleted successfully.",
+      "ar": "تم حذف الدور بنجاح."
+    },
+    "roles.deleteError": {
+      "en": "Failed to delete the role.",
+      "ar": "فشل حذف الدور."
+    },
+    "roles.loadError": {
+      "en": "Failed to load roles.",
+      "ar": "فشل تحميل الأدوار."
+    },
+    "roles.noRoles": {
+      "en": "No roles found",
+      "ar": "لا توجد أدوار"
+    },
+    "roles.noRolesDescription": {
+      "en": "Create a role to get started.",
+      "ar": "أنشئ دورًا للبدء."
+    },
+    "roles.searchPlaceholder": {
+      "en": "Search roles...",
+      "ar": "بحث في الأدوار..."
+    },
+    "roles.manageGroups": {
+      "en": "Manage Groups",
+      "ar": "إدارة المجموعات"
+    },
+    "roles.managePermissionGroups": {
+      "en": "Manage Permission Groups",
+      "ar": "إدارة مجموعات الصلاحيات"
+    },
+    "roles.currentGroups": {
+      "en": "Current Groups",
+      "ar": "المجموعات الحالية"
+    },
+    "roles.availableGroups": {
+      "en": "Available Groups",
+      "ar": "المجموعات المتاحة"
+    },
+    "roles.assignGroups": {
+      "en": "Assign Groups",
+      "ar": "تعيين المجموعات"
+    },
+    "roles.groupAssignSuccess": {
+      "en": "Permission groups assigned successfully.",
+      "ar": "تم تعيين مجموعات الصلاحيات بنجاح."
+    },
+    "roles.groupAssignError": {
+      "en": "Failed to assign permission groups.",
+      "ar": "فشل تعيين مجموعات الصلاحيات."
+    },
+    "roles.groupRemoveSuccess": {
+      "en": "Permission group removed successfully.",
+      "ar": "تمت إزالة مجموعة الصلاحيات بنجاح."
+    },
+    "roles.groupRemoveError": {
+      "en": "Failed to remove the permission group.",
+      "ar": "فشل إزالة مجموعة الصلاحيات."
+    },
+    "permissionGroups.title": {
+      "en": "Permission Groups",
+      "ar": "مجموعات الصلاحيات"
+    },
+    "permissionGroups.subtitle": {
+      "en": "Manage permission groups and the permissions they contain.",
+      "ar": "إدارة مجموعات الصلاحيات والصلاحيات المحتوية عليها."
+    },
+    "permissionGroups.name": {
+      "en": "Name",
+      "ar": "الاسم"
+    },
+    "permissionGroups.key": {
+      "en": "Key",
+      "ar": "المفتاح"
+    },
+    "permissionGroups.keyLabel": {
+      "en": "Key",
+      "ar": "المفتاح"
+    },
+    "permissionGroups.description": {
+      "en": "Description",
+      "ar": "الوصف"
+    },
+    "permissionGroups.type": {
+      "en": "Type",
+      "ar": "النوع"
+    },
+    "permissionGroups.system": {
+      "en": "System",
+      "ar": "النظام"
+    },
+    "permissionGroups.custom": {
+      "en": "Custom",
+      "ar": "مخصص"
+    },
+    "permissionGroups.permissionsCount": {
+      "en": "Permissions",
+      "ar": "الصلاحيات"
+    },
+    "permissionGroups.permissions": {
+      "en": "Permissions",
+      "ar": "الصلاحيات"
+    },
+    "permissionGroups.noPermissions": {
+      "en": "No permissions assigned",
+      "ar": "لم يتم تعيين صلاحيات"
+    },
+    "permissionGroups.createPermissionGroup": {
+      "en": "Create Permission Group",
+      "ar": "إنشاء مجموعة صلاحيات"
+    },
+    "permissionGroups.createPermissionGroupSubtitle": {
+      "en": "Add a new permission group to organize permissions.",
+      "ar": "أضف مجموعة صلاحيات جديدة لتنظيم الصلاحيات."
+    },
+    "permissionGroups.editPermissionGroup": {
+      "en": "Edit Permission Group",
+      "ar": "تعديل مجموعة الصلاحيات"
+    },
+    "permissionGroups.editPermissionGroupSubtitle": {
+      "en": "Update the permission group details.",
+      "ar": "تحديث بيانات مجموعة الصلاحيات."
+    },
+    "permissionGroups.groupInformation": {
+      "en": "Permission Group Information",
+      "ar": "بيانات مجموعة الصلاحيات"
+    },
+    "permissionGroups.systemGroupNoEdit": {
+      "en": "System permission groups cannot be edited.",
+      "ar": "لا يمكن تعديل مجموعات الصلاحيات النظامية."
+    },
+    "permissionGroups.createSuccess": {
+      "en": "Permission group created successfully.",
+      "ar": "تم إنشاء مجموعة الصلاحيات بنجاح."
+    },
+    "permissionGroups.createError": {
+      "en": "Failed to create the permission group.",
+      "ar": "فشل إنشاء مجموعة الصلاحيات."
+    },
+    "permissionGroups.updateSuccess": {
+      "en": "Permission group updated successfully.",
+      "ar": "تم تحديث مجموعة الصلاحيات بنجاح."
+    },
+    "permissionGroups.updateError": {
+      "en": "Failed to update the permission group.",
+      "ar": "فشل تحديث مجموعة الصلاحيات."
+    },
+    "permissionGroups.deletePermissionGroup": {
+      "en": "Delete Permission Group",
+      "ar": "حذف مجموعة الصلاحيات"
+    },
+    "permissionGroups.deleteTitle": {
+      "en": "Delete Permission Group",
+      "ar": "حذف مجموعة الصلاحيات"
+    },
+    "permissionGroups.deleteMessage": {
+      "en": "Are you sure you want to delete this permission group?",
+      "ar": "هل أنت متأكد من حذف مجموعة الصلاحيات هذه؟"
+    },
+    "permissionGroups.deleteSuccess": {
+      "en": "Permission group deleted successfully.",
+      "ar": "تم حذف مجموعة الصلاحيات بنجاح."
+    },
+    "permissionGroups.deleteError": {
+      "en": "Failed to delete the permission group.",
+      "ar": "فشل حذف مجموعة الصلاحيات."
+    },
+    "permissionGroups.loadError": {
+      "en": "Failed to load permission groups.",
+      "ar": "فشل تحميل مجموعات الصلاحيات."
+    },
+    "permissionGroups.noGroups": {
+      "en": "No permission groups found",
+      "ar": "لا توجد مجموعات صلاحيات"
+    },
+    "permissionGroups.noGroupsDescription": {
+      "en": "Create a permission group to get started.",
+      "ar": "أنشئ مجموعة صلاحيات للبدء."
+    },
+    "permissionGroups.searchPlaceholder": {
+      "en": "Search permission groups...",
+      "ar": "بحث في مجموعات الصلاحيات..."
+    },
+    "permissionGroups.managePermissions": {
+      "en": "Manage Permissions",
+      "ar": "إدارة الصلاحيات"
+    },
+    "permissionGroups.managePermissionsButton": {
+      "en": "Manage Permissions",
+      "ar": "إدارة الصلاحيات"
+    },
+    "permissionGroups.currentPermissions": {
+      "en": "Current Permissions",
+      "ar": "الصلاحيات الحالية"
+    },
+    "permissionGroups.availablePermissions": {
+      "en": "Available Permissions",
+      "ar": "الصلاحيات المتاحة"
+    },
+    "permissionGroups.addSelected": {
+      "en": "Add Selected ({count})",
+      "ar": "إضافة المحدد ({count})"
+    },
+    "permissionGroups.removeSelected": {
+      "en": "Remove Selected ({count})",
+      "ar": "إزالة المحدد ({count})"
+    },
+    "permissionGroups.permissionAssignSuccess": {
+      "en": "Permissions added successfully.",
+      "ar": "تمت إضافة الصلاحيات بنجاح."
+    },
+    "permissionGroups.permissionAssignError": {
+      "en": "Failed to add permissions.",
+      "ar": "فشلت إضافة الصلاحيات."
+    },
+    "permissionGroups.permissionRemoveSuccess": {
+      "en": "Permissions removed successfully.",
+      "ar": "تمت إزالة الصلاحيات بنجاح."
+    },
+    "permissionGroups.permissionRemoveError": {
+      "en": "Failed to remove permissions.",
+      "ar": "فشلت إزالة الصلاحيات."
+    },
+    "permissions.title": {
+      "en": "Permissions",
+      "ar": "الصلاحيات"
+    },
+    "permissions.subtitle": {
+      "en": "Manage the permissions available in the system.",
+      "ar": "إدارة الصلاحيات المتاحة في النظام."
+    },
+    "permissions.name": {
+      "en": "Name",
+      "ar": "الاسم"
+    },
+    "permissions.key": {
+      "en": "Key",
+      "ar": "المفتاح"
+    },
+    "permissions.keyLabel": {
+      "en": "Key",
+      "ar": "المفتاح"
+    },
+    "permissions.keyReadOnly": {
+      "en": "The permission key cannot be changed.",
+      "ar": "لا يمكن تغيير مفتاح الصلاحية."
+    },
+    "permissions.description": {
+      "en": "Description",
+      "ar": "الوصف"
+    },
+    "permissions.permissionInformation": {
+      "en": "Permission Information",
+      "ar": "بيانات الصلاحية"
+    },
+    "permissions.editPermission": {
+      "en": "Edit Permission",
+      "ar": "تعديل الصلاحية"
+    },
+    "permissions.editPermissionSubtitle": {
+      "en": "Update the permission details.",
+      "ar": "تحديث بيانات الصلاحية."
+    },
+    "permissions.updateSuccess": {
+      "en": "Permission updated successfully.",
+      "ar": "تم تحديث الصلاحية بنجاح."
+    },
+    "permissions.updateError": {
+      "en": "Failed to update the permission.",
+      "ar": "فشل تحديث الصلاحية."
+    },
+    "permissions.loadError": {
+      "en": "Failed to load permissions.",
+      "ar": "فشل تحميل الصلاحيات."
+    },
+    "permissions.noPermissions": {
+      "en": "No permissions found",
+      "ar": "لا توجد صلاحيات"
+    },
+    "permissions.noPermissionsDescription": {
+      "en": "Permissions will appear here once they are defined.",
+      "ar": "ستظهر الصلاحيات هنا بعد تعريفها."
+    },
+    "permissions.searchPlaceholder": {
+      "en": "Search permissions...",
+      "ar": "بحث في الصلاحيات..."
+    }
+  },
+  "reuse": [],
+  "componentFixes": [],
+  "notes": "Authored all 95 missing keys across roles.* (38), permissionGroups.* (41), and permissions.* (16). No component-side fixes required: all t() usages already reference the correct namespaces; the only interpolations are {count} in permissionGroups.addSelected / permissionGroups.removeSelected (ManagePermissionsDialog.tsx:181,224), preserved verbatim in both locales. Reuse scan found no exact-semantics equivalents in common.* (there is no generic common.name/description/type; common.create/edit/delete/search are bare verbs, not entity phrases like 'Create Role'). Note: navigation.roles / navigation.permissions / navigation.permissionGroups already carry text-identical labels (Roles/الأدوار, Permissions/الصلاحيات, Permission Groups/مجموعات الصلاحيات); in-namespace keys were authored deliberately to avoid coupling feature pages to nav keys, but the coordinator may alias them if preferred. Arabic terminology follows the established ar block: الدور/الأدوار، مجموعات الصلاحيات، الصلاحية/الصلاحيات، النظام/مخصص، and department-style phrasing (تم ... بنجاح. / فشل ... / هل أنت متأكد من حذف هذا ...؟). permissions.noPermissionsDescription assumes permissions are system-defined (PermissionListPage has no create action)."
+}

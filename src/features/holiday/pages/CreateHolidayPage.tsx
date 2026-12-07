@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import {
   Box,
@@ -21,7 +21,7 @@ import { useNavigate } from "react-router-dom";
 import { hasPermission, permissions } from "../../../app/authorization";
 import { useTranslation } from "../../../app/i18n";
 import { useSnackbar } from "../../../app/providers/SnackbarContext";
-import { PageHeader, SectionCard } from "../../../components";
+import { AccessDenied, FormError, PageHeader, PageShell, SectionCard } from "../../../components";
 import { useAuthStore } from "../../auth/store/authStore";
 import { useCreateHoliday } from "../hooks/useCreateHoliday";
 import {
@@ -48,6 +48,7 @@ export function CreateHolidayPage() {
   );
 
   const createMutation = useCreateHoliday();
+  const [serverError, setServerError] = useState("");
 
   const schema = useMemo(() => createHolidaySchema(t), [t]);
 
@@ -69,7 +70,7 @@ export function CreateHolidayPage() {
 
   if (!canCreate) {
     return (
-      <Box sx={{ maxWidth: 800 }}>
+      <PageShell width="narrow">
         <PageHeader
           title={t("holiday.createTitle")}
           breadcrumbs={[
@@ -78,16 +79,13 @@ export function CreateHolidayPage() {
             { label: t("holiday.createTitle") },
           ]}
         />
-        <SectionCard sx={{ p: 4, textAlign: "center" }}>
-          <Typography variant="body1" color="text.secondary">
-            {t("common.accessDenied")}
-          </Typography>
-        </SectionCard>
-      </Box>
+        <SectionCard><AccessDenied /></SectionCard>
+      </PageShell>
     );
   }
 
   function onSubmit(data: CreateHolidayFormData) {
+    setServerError("");
     createMutation.mutate(
       {
         name: data.name,
@@ -103,18 +101,22 @@ export function CreateHolidayPage() {
             showSuccess(t("holiday.createSuccess"));
             void navigate("/holidays");
           } else {
-            showError(result.message || t("holiday.createError"));
+            const msg = result.message || t("holiday.createError");
+            setServerError(msg);
+            showError(msg);
           }
         },
         onError: () => {
-          showError(t("holiday.createError"));
+          const msg = t("holiday.createError");
+          setServerError(msg);
+          showError(msg);
         },
       },
     );
   }
 
   return (
-    <Box sx={{ maxWidth: 800 }}>
+    <PageShell width="narrow">
       <PageHeader
         title={t("holiday.createTitle")}
         subtitle={t("holiday.createSubtitle")}
@@ -126,6 +128,7 @@ export function CreateHolidayPage() {
       />
 
       <form onSubmit={handleSubmit(onSubmit)}>
+        {serverError && <FormError message={serverError} />}
         <SectionCard sx={{ mb: 3 }}>
           <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 600 }}>
             {t("holiday.details")}
@@ -241,7 +244,7 @@ export function CreateHolidayPage() {
           <Button
             variant="outlined"
             onClick={() => void navigate("/holidays")}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
+            sx={{ color: "text.secondary" }}
           >
             {t("common.cancel")}
           </Button>
@@ -259,6 +262,6 @@ export function CreateHolidayPage() {
           </Button>
         </Box>
       </form>
-    </Box>
+    </PageShell>
   );
 }

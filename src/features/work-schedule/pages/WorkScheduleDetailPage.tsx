@@ -1,16 +1,13 @@
 import { useState } from "react";
 
 import {
-  Box,
   Button,
   Chip,
-  Divider,
   Grid,
   IconButton,
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   Tooltip,
@@ -28,14 +25,20 @@ import {
   PageError,
   PageHeader,
   PageLoading,
+  PageShell,
   SectionCard,
   StatusBadge,
+  TableRegion,
 } from "../../../components";
+import { rowKeyboardProps } from "../../../components/tableRowKeyboard";
 import { useAuthStore } from "../../auth/store/authStore";
+import { AssignWorkScheduleDialog } from "../../employee/components/AssignWorkScheduleDialog";
+import { EmployeeStatus } from "../../employee/types/employee.types";
 import { useDeleteWorkSchedule } from "../hooks/useDeleteWorkSchedule";
 import { useEmployeesByWorkSchedule } from "../hooks/useEmployeesByWorkSchedule";
 import { useUnassignWorkSchedule } from "../hooks/useUnassignWorkSchedule";
 import { useWorkSchedule } from "../hooks/useWorkSchedule";
+import { useWorkSchedules } from "../hooks/useWorkSchedules";
 
 export function WorkScheduleDetailPage() {
   const { t } = useTranslation();
@@ -50,9 +53,14 @@ export function WorkScheduleDetailPage() {
   const deleteMutation = useDeleteWorkSchedule();
   const unassignMutation = useUnassignWorkSchedule();
   const { data: assignedEmployees } = useEmployeesByWorkSchedule(scheduleId);
+  const { data: workSchedules = [] } = useWorkSchedules();
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [unassignDialogOpen, setUnassignDialogOpen] = useState(false);
   const [employeeToUnassign, setEmployeeToUnassign] = useState<{
+    id: number;
+    fullName: string;
+  } | null>(null);
+  const [employeeToEdit, setEmployeeToEdit] = useState<{
     id: number;
     fullName: string;
   } | null>(null);
@@ -119,7 +127,7 @@ export function WorkScheduleDetailPage() {
     schedule.secondShiftStart !== null && schedule.secondShiftEnd !== null;
 
   return (
-    <Box sx={{ maxWidth: 900 }}>
+    <PageShell width="detail">
       <PageHeader
         title={t("workSchedule.detailTitle")}
         subtitle={schedule.name}
@@ -133,7 +141,7 @@ export function WorkScheduleDetailPage() {
             <Button
               variant="outlined"
               onClick={() => void navigate("/work-schedules")}
-              sx={{ borderColor: "divider", color: "text.secondary" }}
+              sx={{ color: "text.secondary" }}
             >
               {t("common.cancel")}
             </Button>
@@ -160,12 +168,7 @@ export function WorkScheduleDetailPage() {
         }
       />
 
-      <SectionCard sx={{ mb: 3 }}>
-        <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 600 }}>
-          {t("workSchedule.generalSection")}
-        </Typography>
-        <Divider sx={{ mb: 3 }} />
-
+      <SectionCard title={t("workSchedule.generalSection")} sx={{ mb: 3 }}>
         <Grid container spacing={3}>
           <Grid size={{ xs: 12, sm: 6 }}>
             <DetailRow label={t("workSchedule.nameLabel")} value={schedule.name} />
@@ -195,12 +198,7 @@ export function WorkScheduleDetailPage() {
         </Grid>
       </SectionCard>
 
-      <SectionCard sx={{ mb: 3 }}>
-        <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 600 }}>
-          {t("workSchedule.firstShiftSection")}
-        </Typography>
-        <Divider sx={{ mb: 3 }} />
-
+      <SectionCard title={t("workSchedule.firstShiftSection")} sx={{ mb: 3 }}>
         <Grid container spacing={3}>
           <Grid size={{ xs: 12, sm: 6 }}>
             <DetailRow
@@ -217,12 +215,7 @@ export function WorkScheduleDetailPage() {
         </Grid>
       </SectionCard>
 
-      <SectionCard sx={{ mb: 3 }}>
-        <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 600 }}>
-          {t("workSchedule.secondShiftSection")}
-        </Typography>
-        <Divider sx={{ mb: 3 }} />
-
+      <SectionCard title={t("workSchedule.secondShiftSection")} sx={{ mb: 3 }}>
         <Grid container spacing={3}>
           <Grid size={{ xs: 12, sm: 6 }}>
             <DetailRow
@@ -233,7 +226,7 @@ export function WorkScheduleDetailPage() {
                 ) : (
                   <Typography
                     variant="body2"
-                    sx={{ color: "text.disabled", fontStyle: "italic" }}
+                    sx={{ color: "text.secondary", fontStyle: "italic" }}
                   >
                     {t("workSchedule.notConfigured")}
                   </Typography>
@@ -250,7 +243,7 @@ export function WorkScheduleDetailPage() {
                 ) : (
                   <Typography
                     variant="body2"
-                    sx={{ color: "text.disabled", fontStyle: "italic" }}
+                    sx={{ color: "text.secondary", fontStyle: "italic" }}
                   >
                     {t("workSchedule.notConfigured")}
                   </Typography>
@@ -261,12 +254,10 @@ export function WorkScheduleDetailPage() {
         </Grid>
       </SectionCard>
 
-      <SectionCard sx={{ mb: 3 }}>
-        <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 600 }}>
-          {t("workSchedule.attendanceRulesSection")}
-        </Typography>
-        <Divider sx={{ mb: 3 }} />
-
+      <SectionCard
+        title={t("workSchedule.attendanceRulesSection")}
+        sx={{ mb: 3 }}
+      >
         <Grid container spacing={3}>
           <Grid size={{ xs: 12, sm: 4 }}>
             <DetailRow
@@ -290,14 +281,9 @@ export function WorkScheduleDetailPage() {
       </SectionCard>
 
       {/* Assigned Employees Section */}
-      <SectionCard sx={{ mb: 3 }}>
-        <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 600 }}>
-          {t("workSchedule.assignedEmployees")}
-        </Typography>
-        <Divider sx={{ mb: 3 }} />
-
+      <SectionCard title={t("workSchedule.assignedEmployees")} sx={{ mb: 3 }}>
         {assignedEmployees && assignedEmployees.length > 0 ? (
-          <TableContainer>
+          <TableRegion label={t("workSchedule.assignedEmployees")}>
             <Table size="small">
               <TableHead>
                 <TableRow>
@@ -314,8 +300,24 @@ export function WorkScheduleDetailPage() {
                   <TableRow
                     key={emp.id}
                     hover
-                    sx={{ cursor: "pointer" }}
-                    onClick={() => void navigate(`/employees/${emp.id}`)}
+                    sx={{ cursor: canUpdateEmployee ? "pointer" : "default" }}
+                    {...(canUpdateEmployee
+                      ? rowKeyboardProps(() =>
+                          setEmployeeToEdit({
+                            id: emp.id,
+                            fullName: emp.fullName,
+                          }),
+                        )
+                      : {})}
+                    onClick={
+                      canUpdateEmployee
+                        ? () =>
+                            setEmployeeToEdit({
+                              id: emp.id,
+                              fullName: emp.fullName,
+                            })
+                        : undefined
+                    }
                   >
                     <TableCell>
                       <Typography variant="body2" sx={{ fontWeight: 500 }}>
@@ -329,8 +331,8 @@ export function WorkScheduleDetailPage() {
                     </TableCell>
                     <TableCell>
                       <StatusBadge
-                        label={emp.status === 1 ? t("workSchedule.active") : t("workSchedule.inactive")}
-                        variant={emp.status === 1 ? "active" : "default"}
+                        label={emp.status === EmployeeStatus.Active ? t("workSchedule.active") : t("workSchedule.inactive")}
+                        variant={emp.status === EmployeeStatus.Active ? "active" : "default"}
                       />
                     </TableCell>
                     {canUpdateEmployee && (
@@ -351,7 +353,7 @@ export function WorkScheduleDetailPage() {
                 ))}
               </TableBody>
             </Table>
-          </TableContainer>
+          </TableRegion>
         ) : (
           <EmptyState
             title={t("workSchedule.noAssignedEmployees")}
@@ -386,6 +388,18 @@ export function WorkScheduleDetailPage() {
           setEmployeeToUnassign(null);
         }}
       />
-    </Box>
+
+      {employeeToEdit && (
+        <AssignWorkScheduleDialog
+          open
+          employeeId={employeeToEdit.id}
+          employeeName={employeeToEdit.fullName}
+          currentScheduleId={schedule.id}
+          currentScheduleName={schedule.name}
+          workSchedules={workSchedules}
+          onClose={() => setEmployeeToEdit(null)}
+        />
+      )}
+    </PageShell>
   );
 }

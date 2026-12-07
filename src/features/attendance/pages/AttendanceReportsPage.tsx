@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 
 import Assessment from "@mui/icons-material/Assessment";
 import FileDownload from "@mui/icons-material/FileDownload";
@@ -17,7 +17,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TablePagination,
   TableRow,
@@ -32,10 +31,14 @@ import { hasPermission, permissions } from "../../../app/authorization";
 import { useTranslation } from "../../../app/i18n";
 import { useSnackbar } from "../../../app/providers/SnackbarContext";
 import {
+  AccessDenied,
   EmptyState,
+  FilterBar,
   LoadingSkeleton,
   PageError,
   PageHeader,
+  PageShell,
+  TableRegion,
 } from "../../../components";
 import { useAuthStore } from "../../auth/store/authStore";
 import { useEmployeeLookup } from "../../employee/hooks/useEmployeeLookup";
@@ -44,42 +47,21 @@ import {
   useLateReportPaged,
   useAbsentReportPaged,
 } from "../hooks/useAttendanceReports";
-import { AttendanceStatus } from "../types/attendance.types";
 import type {
   AttendanceReportFilterDto,
   LateAttendanceFilterDto,
   AbsentAttendanceFilterDto,
 } from "../types/attendance.types";
 import {
+  getAttendanceStatusLabel,
+  getAttendanceStatusVariant,
+  STATUS_LABEL_KEYS,
+} from "../utils/attendanceStatus";
+import {
   handleExportAttendanceReport,
   handleExportLateReport,
   handleExportAbsentReport,
 } from "../utils/exportReports";
-
-const ATTENDANCE_STATUS_KEYS: Record<number, string> = {
-  [AttendanceStatus.Present]: "attendance.statusPresent",
-  [AttendanceStatus.Absent]: "attendance.statusAbsent",
-  [AttendanceStatus.PartialAttendance]: "attendance.statusPartial",
-  [AttendanceStatus.MissingCheckIn]: "attendance.statusMissingCheckIn",
-  [AttendanceStatus.MissingCheckOut]: "attendance.statusMissingCheckOut",
-  [AttendanceStatus.OnLeave]: "attendance.statusOnLeave",
-  [AttendanceStatus.Holiday]: "attendance.statusHoliday",
-  [AttendanceStatus.Weekend]: "attendance.statusWeekend",
-};
-
-function getStatusVariant(
-  status: number,
-): "active" | "warning" | "danger" | "info" | "default" {
-  if (status === AttendanceStatus.Present) return "active";
-  if (status === AttendanceStatus.Absent) return "danger";
-  if (status === AttendanceStatus.PartialAttendance) return "warning";
-  if (status === AttendanceStatus.MissingCheckIn) return "danger";
-  if (status === AttendanceStatus.MissingCheckOut) return "danger";
-  if (status === AttendanceStatus.OnLeave) return "info";
-  if (status === AttendanceStatus.Holiday) return "default";
-  if (status === AttendanceStatus.Weekend) return "default";
-  return "default";
-}
 
 type ReportTab = "general" | "late" | "absent";
 
@@ -92,12 +74,41 @@ function formatMinutes(minutes: number): string {
   return `${h}h ${m}m`;
 }
 
+const SORT_OPTIONS: Record<ReportTab, { value: string; labelKey: string }[]> = {
+  general: [
+    { value: "date", labelKey: "attendance.date" },
+    { value: "employeeName", labelKey: "attendance.employee" },
+    { value: "lateMinutes", labelKey: "attendance.lateMinutes" },
+    { value: "status", labelKey: "attendance.status" },
+  ],
+  late: [
+    { value: "totalminutes", labelKey: "attendance.reports.totalLateMinutes" },
+    { value: "averagelateminutes", labelKey: "attendance.reports.avgLateMinutes" },
+    { value: "latedays", labelKey: "attendance.reports.lateDays" },
+    { value: "employeename", labelKey: "attendance.employee" },
+  ],
+  absent: [
+    { value: "absentdays", labelKey: "attendance.reports.absentDays" },
+    { value: "penaltypoints", labelKey: "attendance.reports.penaltyPoints" },
+    { value: "employeename", labelKey: "attendance.employee" },
+  ],
+};
+
+function sortSupported(tab: ReportTab, value: string): boolean {
+  return SORT_OPTIONS[tab].some((option) => option.value === value);
+}
+
+function defaultSortFor(tab: ReportTab): string {
+  return SORT_OPTIONS[tab][0].value;
+}
+
 export function AttendanceReportsPage() {
   const { t } = useTranslation();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
   const { showError, showSuccess } = useSnackbar();
   const { currentUser } = useAuthStore();
+  const tableTitleId = useId();
 
   const canView = hasPermission(
     currentUser?.permissions,
@@ -157,8 +168,13 @@ export function AttendanceReportsPage() {
     [appliedEmployeeId, appliedDateFrom, appliedDateTo],
   );
 
+  const generalSortBy =
+    appliedSortBy === "employeeName" && appliedSortDirection === "desc"
+      ? "namedesc"
+      : appliedSortBy;
+
   const { data: generalData, isLoading: generalLoading, isError: generalError, error: generalErrorObj } =
-    useAttendanceReportPaged(generalFilter, page + 1, pageSize, appliedSortBy, appliedSortDirection === "desc");
+    useAttendanceReportPaged(generalFilter, page + 1, pageSize, generalSortBy, appliedSortDirection === "desc");
 
   const { data: lateData, isLoading: lateLoading, isError: lateError, error: lateErrorObj } =
     useLateReportPaged(lateFilter, page + 1, pageSize, appliedSortBy, appliedSortDirection === "desc");
@@ -210,18 +226,19 @@ export function AttendanceReportsPage() {
   }
 
   function handleResetFilters() {
+    const resetSort = defaultSortFor(activeTab);
     setEmployeeId("");
     setDepartmentId("");
     setStatusFilter("");
     setDateFrom("");
     setDateTo("");
-    setSortBy("date");
+    setSortBy(resetSort);
     setSortDirection("desc");
     setAppliedEmployeeId(undefined);
     setAppliedStatus(undefined);
     setAppliedDateFrom(undefined);
     setAppliedDateTo(undefined);
-    setAppliedSortBy("date");
+    setAppliedSortBy(resetSort);
     setAppliedSortDirection("desc");
     setPage(0);
   }
@@ -229,6 +246,14 @@ export function AttendanceReportsPage() {
   function handleTabChange(_event: React.SyntheticEvent, newValue: ReportTab) {
     setActiveTab(newValue);
     setPage(0);
+    if (
+      !sortSupported(newValue, sortBy) ||
+      !sortSupported(newValue, appliedSortBy)
+    ) {
+      const fallback = defaultSortFor(newValue);
+      setSortBy(fallback);
+      setAppliedSortBy(fallback);
+    }
   }
 
   const hasActiveFilters =
@@ -236,8 +261,9 @@ export function AttendanceReportsPage() {
 
   if (!canView) {
     return (
-      <Box sx={{ maxWidth: 1400 }}>
+      <PageShell>
         <PageHeader
+          titleId={tableTitleId}
           title={t("attendance.reports.attendanceReport")}
           subtitle={t("attendance.reports.attendanceReportDescription")}
           breadcrumbs={[
@@ -246,17 +272,15 @@ export function AttendanceReportsPage() {
             { label: t("attendance.reports.attendanceReport") },
           ]}
         />
-        <EmptyState
-          title={t("common.accessDenied")}
-          description={t("common.noPermission")}
-        />
-      </Box>
+        <AccessDenied />
+      </PageShell>
     );
   }
 
   return (
-    <Box sx={{ maxWidth: 1400 }}>
+    <PageShell>
       <PageHeader
+        titleId={tableTitleId}
         title={t("attendance.reports.attendanceReport")}
         subtitle={t("attendance.reports.attendanceReportDescription")}
         breadcrumbs={[
@@ -268,6 +292,7 @@ export function AttendanceReportsPage() {
           <Button
             variant="outlined"
             size="small"
+            aria-busy={exporting}
             startIcon={exporting ? <CircularProgress size={16} /> : <FileDownload />}
             onClick={handleExport}
             disabled={exporting || items.length === 0}
@@ -290,10 +315,11 @@ export function AttendanceReportsPage() {
         <Tabs
           value={activeTab}
           onChange={handleTabChange}
+          variant="scrollable"
+          scrollButtons="auto"
           sx={{
             px: 2,
             minHeight: 44,
-            "& .MuiTab-root": { minHeight: 44, textTransform: "none", fontWeight: 500 },
           }}
         >
           <Tab label={t("attendance.reports.general")} value="general" />
@@ -312,16 +338,30 @@ export function AttendanceReportsPage() {
           mb: 2,
         }}
       >
-        <Box
-          sx={{
-            display: "flex",
-            gap: 1.5,
-            p: 2.5,
-            borderBottom: 1,
-            borderColor: "divider",
-            flexWrap: "wrap",
-            alignItems: "center",
-          }}
+        <FilterBar
+          sx={{ alignItems: "center" }}
+          label={t("attendance.reports.attendanceReport")}
+          actions={
+            <>
+              <Button
+                variant="outlined"
+                size="small"
+                onClick={handleResetFilters}
+                disabled={!hasActiveFilters}
+                sx={{ color: "text.secondary" }}
+              >
+                {t("common.clear")}
+              </Button>
+              <Button
+                variant="contained"
+                size="small"
+                onClick={handleApplyFilters}
+                startIcon={<Search />}
+              >
+                {t("common.apply")}
+              </Button>
+            </>
+          }
         >
           <FormControl size="small" sx={{ minWidth: 140 }}>
             <InputLabel>{t("attendance.employee")}</InputLabel>
@@ -350,7 +390,7 @@ export function AttendanceReportsPage() {
                 sx={{ backgroundColor: "background.default" }}
               >
                 <MenuItem value="">{t("common.all")}</MenuItem>
-                {Object.entries(ATTENDANCE_STATUS_KEYS).map(([key, labelKey]) => (
+                {Object.entries(STATUS_LABEL_KEYS).map(([key, labelKey]) => (
                   <MenuItem key={key} value={key}>
                     {t(labelKey)}
                   </MenuItem>
@@ -387,10 +427,11 @@ export function AttendanceReportsPage() {
               onChange={(e) => setSortBy(e.target.value)}
               sx={{ backgroundColor: "background.default" }}
             >
-              <MenuItem value="date">{t("attendance.date")}</MenuItem>
-              <MenuItem value="employeeName">{t("attendance.employee")}</MenuItem>
-              <MenuItem value="lateMinutes">{t("attendance.lateMinutes")}</MenuItem>
-              <MenuItem value="status">{t("attendance.status")}</MenuItem>
+              {SORT_OPTIONS[activeTab].map((option) => (
+                <MenuItem key={option.value} value={option.value}>
+                  {t(option.labelKey)}
+                </MenuItem>
+              ))}
             </Select>
           </FormControl>
 
@@ -406,27 +447,7 @@ export function AttendanceReportsPage() {
               <MenuItem value="asc">{t("attendance.reports.ascending")}</MenuItem>
             </Select>
           </FormControl>
-
-          <Box sx={{ display: "flex", gap: 1, ml: { xs: 0, sm: "auto" } }}>
-            <Button
-              variant="outlined"
-              size="small"
-              onClick={handleResetFilters}
-              disabled={!hasActiveFilters}
-              sx={{ borderColor: "divider", color: "text.secondary" }}
-            >
-              {t("common.clear")}
-            </Button>
-            <Button
-              variant="contained"
-              size="small"
-              onClick={handleApplyFilters}
-              startIcon={<Search />}
-            >
-              {t("common.apply")}
-            </Button>
-          </Box>
-        </Box>
+        </FilterBar>
 
         {hasActiveFilters && (
           <Box sx={{ px: 2.5, py: 1, display: "flex", gap: 1, flexWrap: "wrap" }}>
@@ -464,7 +485,7 @@ export function AttendanceReportsPage() {
           borderRadius: 3,
         }}
       >
-        {isLoading && <LoadingSkeleton rows={5} columns={activeTab === "late" ? 5 : activeTab === "absent" ? 5 : 8} />}
+        {isLoading && <LoadingSkeleton rows={5} columns={activeTab === "late" ? 5 : activeTab === "absent" ? 5 : 10} />}
 
         {isError && (
           <Box sx={{ p: 3 }}>
@@ -482,7 +503,7 @@ export function AttendanceReportsPage() {
 
         {!isLoading && !isError && items.length > 0 && (
           <>
-            <TableContainer sx={{ overflowX: "auto" }}>
+            <TableRegion labelId={tableTitleId}>
               <Table size={isMobile ? "small" : "medium"} sx={{ minWidth: { xs: 700, sm: 1000 } }}>
                 <TableHead>
                   <TableRow>
@@ -546,16 +567,16 @@ export function AttendanceReportsPage() {
                       </TableCell>
                       <TableCell>
                         <Chip
-                          label={t(ATTENDANCE_STATUS_KEYS[item.status] ?? "attendance.status")}
+                          label={getAttendanceStatusLabel(item.status, t)}
                           size="small"
                           color={
-                            getStatusVariant(item.status) === "active"
+                            getAttendanceStatusVariant(item.status) === "active"
                               ? "success"
-                              : getStatusVariant(item.status) === "danger"
+                              : getAttendanceStatusVariant(item.status) === "danger"
                                 ? "error"
-                                : getStatusVariant(item.status) === "warning"
+                                : getAttendanceStatusVariant(item.status) === "warning"
                                   ? "warning"
-                                  : getStatusVariant(item.status) === "info"
+                                  : getAttendanceStatusVariant(item.status) === "info"
                                     ? "info"
                                     : "default"
                           }
@@ -662,7 +683,7 @@ export function AttendanceReportsPage() {
                   ))}
                 </TableBody>
               </Table>
-            </TableContainer>
+            </TableRegion>
             <TablePagination
               component="div"
               count={totalCount}
@@ -679,6 +700,6 @@ export function AttendanceReportsPage() {
           </>
         )}
       </Card>
-    </Box>
+    </PageShell>
   );
 }

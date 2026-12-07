@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Box, Button, CircularProgress, FormControl, FormHelperText, InputLabel, MenuItem, Select, TextField, Typography } from "@mui/material";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -6,7 +6,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { hasPermission, permissions } from "../../../app/authorization";
 import { useTranslation } from "../../../app/i18n";
 import { useSnackbar } from "../../../app/providers/SnackbarContext";
-import { PageError, PageHeader, PageLoading, SectionCard } from "../../../components";
+import { AccessDenied, FormError, PageError, PageHeader, PageLoading, PageShell, SectionCard } from "../../../components";
 import { useAuthStore } from "../../auth/store/authStore";
 import { useEvaluationPeriod } from "../hooks/useEvaluationPeriod";
 import { useUpdateEvaluationPeriod } from "../hooks/useUpdateEvaluationPeriod";
@@ -24,6 +24,7 @@ export function UpdateEvaluationPeriodPage() {
   const canUpdate = hasPermission(currentUser?.permissions, permissions.employeeEvaluation.update);
   const { data: periodData, isLoading, isError, error } = useEvaluationPeriod(periodId);
   const updateMutation = useUpdateEvaluationPeriod();
+  const [serverError, setServerError] = useState("");
   const period = periodData?.data;
   const schema = useMemo(() => updateEvaluationPeriodSchema(t), [t]);
   const { control, handleSubmit, reset, formState: { isSubmitting } } = useForm<UpdateEvaluationPeriodFormData>({
@@ -33,17 +34,21 @@ export function UpdateEvaluationPeriodPage() {
 
   useEffect(() => {
     if (period) {
-      const startDate = new Date(period.startDate);
-      reset({ name: period.name, year: startDate.getFullYear(), month: startDate.getMonth() + 1 });
+      const [yearStr, monthStr] = period.startDate.split("T")[0].split("-");
+      reset({
+        name: period.name,
+        year: Number(yearStr) || CURRENT_YEAR,
+        month: Number(monthStr) || 1,
+      });
     }
   }, [period, reset]);
 
   if (!canUpdate) {
     return (
-      <Box sx={{ maxWidth: 800 }}>
+      <PageShell width="narrow">
         <PageHeader title={t("evaluationPeriod.editTitle")} breadcrumbs={[{ label: t("common.home"), to: "/dashboard" }, { label: t("evaluationPeriod.title"), to: "/evaluation-periods" }, { label: t("evaluationPeriod.editTitle") }]} />
-        <SectionCard sx={{ p: 4, textAlign: "center" }}><Typography variant="body1" color="text.secondary">{t("common.accessDenied")}</Typography></SectionCard>
-      </Box>
+        <SectionCard><AccessDenied /></SectionCard>
+      </PageShell>
     );
   }
 
@@ -52,28 +57,30 @@ export function UpdateEvaluationPeriodPage() {
 
   if (period.status !== EvaluationPeriodStatus.Draft) {
     return (
-      <Box sx={{ maxWidth: 800 }}>
+      <PageShell width="narrow">
         <PageHeader title={t("evaluationPeriod.editTitle")} breadcrumbs={[{ label: t("common.home"), to: "/dashboard" }, { label: t("evaluationPeriod.title"), to: "/evaluation-periods" }, { label: t("evaluationPeriod.editTitle") }]} />
         <SectionCard sx={{ p: 4, textAlign: "center" }}><Typography variant="body1" color="text.secondary">{t("evaluationPeriod.editDisabled")}</Typography></SectionCard>
-      </Box>
+      </PageShell>
     );
   }
 
   function onSubmit(data: UpdateEvaluationPeriodFormData) {
-    updateMutation.mutate({ id: periodId, dto: { name: data.name, year: data.year, month: data.month } }, {
+    setServerError("");
+    updateMutation.mutate({ id: periodId, data: { name: data.name, year: data.year, month: data.month } }, {
       onSuccess: (result) => {
         if (result.success) { showSuccess(t("evaluationPeriod.updateSuccess")); void navigate("/evaluation-periods"); }
-        else { showError(result.message || t("evaluationPeriod.updateError")); }
+        else { const message = result.message || t("evaluationPeriod.updateError"); setServerError(message); showError(message); }
       },
-      onError: () => showError(t("evaluationPeriod.updateError")),
+      onError: () => { const message = t("evaluationPeriod.updateError"); setServerError(message); showError(message); },
     });
   }
 
   return (
-    <Box sx={{ maxWidth: 800 }}>
+    <PageShell width="narrow">
       <PageHeader title={t("evaluationPeriod.editTitle")} subtitle={t("evaluationPeriod.editSubtitle")}
         breadcrumbs={[{ label: t("common.home"), to: "/dashboard" }, { label: t("evaluationPeriod.title"), to: "/evaluation-periods" }, { label: t("evaluationPeriod.editTitle") }]} />
       <form onSubmit={handleSubmit(onSubmit)}>
+        {serverError && <FormError message={serverError} />}
         <SectionCard sx={{ mb: 3 }}>
           <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 600 }}>{t("evaluationPeriod.periodDetails")}</Typography>
           <Box sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
@@ -82,8 +89,8 @@ export function UpdateEvaluationPeriodPage() {
             )} />
             <Controller name="year" control={control} render={({ field, fieldState }) => (
               <FormControl fullWidth error={!!fieldState.error}>
-                <InputLabel>{t("evaluationPeriod.year")}</InputLabel>
-                <Select {...field} label={t("evaluationPeriod.year")} value={field.value}>
+                <InputLabel id="update-evaluation-period-year-label">{t("evaluationPeriod.year")}</InputLabel>
+                <Select {...field} id="update-evaluation-period-year" labelId="update-evaluation-period-year-label" label={t("evaluationPeriod.year")} value={field.value}>
                   {YEAR_OPTIONS.map((year) => <MenuItem key={year} value={year}>{year}</MenuItem>)}
                 </Select>
                 {fieldState.error && <FormHelperText>{fieldState.error.message}</FormHelperText>}
@@ -91,8 +98,8 @@ export function UpdateEvaluationPeriodPage() {
             )} />
             <Controller name="month" control={control} render={({ field, fieldState }) => (
               <FormControl fullWidth error={!!fieldState.error}>
-                <InputLabel>{t("evaluationPeriod.month")}</InputLabel>
-                <Select {...field} label={t("evaluationPeriod.month")} value={field.value}>
+                <InputLabel id="update-evaluation-period-month-label">{t("evaluationPeriod.month")}</InputLabel>
+                <Select {...field} id="update-evaluation-period-month" labelId="update-evaluation-period-month-label" label={t("evaluationPeriod.month")} value={field.value}>
                   {MONTH_OPTIONS.map((opt) => <MenuItem key={opt.value} value={opt.value}>{t(opt.labelKey)}</MenuItem>)}
                 </Select>
                 {fieldState.error && <FormHelperText>{fieldState.error.message}</FormHelperText>}
@@ -101,13 +108,13 @@ export function UpdateEvaluationPeriodPage() {
           </Box>
         </SectionCard>
         <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1.5 }}>
-          <Button variant="outlined" onClick={() => void navigate("/evaluation-periods")} sx={{ borderColor: "divider", color: "text.secondary" }}>{t("common.cancel")}</Button>
+          <Button variant="outlined" onClick={() => void navigate("/evaluation-periods")} sx={{ color: "text.secondary" }}>{t("common.cancel")}</Button>
           <Button type="submit" variant="contained" disabled={isSubmitting || updateMutation.isPending}
             startIcon={isSubmitting || updateMutation.isPending ? <CircularProgress size={16} color="inherit" /> : undefined}>
             {t("common.save")}
           </Button>
         </Box>
       </form>
-    </Box>
+    </PageShell>
   );
 }

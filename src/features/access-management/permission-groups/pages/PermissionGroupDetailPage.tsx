@@ -16,6 +16,7 @@ import {
   PageError,
   PageHeader,
   PageLoading,
+  PageShell,
   SectionCard,
   StatusBadge,
 } from "../../../../components";
@@ -77,7 +78,7 @@ export function PermissionGroupDetailPage() {
   }
 
   return (
-    <Box sx={{ maxWidth: 1000 }}>
+    <PageShell width="detail">
       <PageHeader
         title={group.name}
         subtitle={group.description ?? undefined}
@@ -91,7 +92,7 @@ export function PermissionGroupDetailPage() {
             <Button
               variant="outlined"
               onClick={() => navigate("/admin/permission-groups")}
-              sx={{ borderColor: "divider", color: "text.secondary" }}
+              sx={{ color: "text.secondary" }}
             >
               {t("employee.back")}
             </Button>
@@ -216,6 +217,6 @@ export function PermissionGroupDetailPage() {
         onConfirm={handleDeleteConfirm}
         onCancel={() => setDeleteDialogOpen(false)}
       />
-    </Box>
+    </PageShell>
   );
 }

@@ -1,28 +1,28 @@
+import PictureAsPdf from "@mui/icons-material/PictureAsPdf";
 import {
   Box,
   Button,
   Card,
+  CircularProgress,
   Divider,
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   Typography,
 } from "@mui/material";
+import { useId, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import { hasPermission, permissions } from "../../../app/authorization";
-import { useTranslation } from "../../../app/i18n";
-import {
-  DetailRow,
-  LoadingSkeleton,
-  PageError,
-  PageHeader,
-} from "../../../components";
+import { formatNumber, useTranslation } from "../../../app/i18n";
+import { useSnackbar } from "../../../app/providers/SnackbarContext";
+import { AccessDenied, DetailRow, LoadingSkeleton, PageError, PageHeader, PageShell, TableRegion } from "../../../components";
 import { useAuthStore } from "../../auth/store/authStore";
 import { usePayslip } from "../hooks/usePayslip";
+import { handleExportPayrollPayslipPdf } from "../utils/exportPayrollReports";
+import { isDeductionComponentType } from "../utils/payrollEnums";
 
 export function PayslipPage() {
   const { id } = useParams<{ id: string }>();
@@ -31,15 +31,32 @@ export function PayslipPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { currentUser } = useAuthStore();
+  const { showError, showSuccess } = useSnackbar();
+  const earningsTitleId = useId();
+  const deductionsTitleId = useId();
+  const [exporting, setExporting] = useState(false);
 
   const canView = hasPermission(currentUser?.permissions, permissions.payroll.view);
 
-  const { data, isLoading, isError, error } = usePayslip(payrollId);
+  const { data, isLoading, isError, error } = usePayslip(payrollId, canView);
   const payslip = data?.data;
+
+  async function handleExportPdf() {
+    if (exporting || !payslip) return;
+    setExporting(true);
+    try {
+      await handleExportPayrollPayslipPdf(payrollId);
+      showSuccess(t("payrollReports.exportSuccess"));
+    } catch {
+      showError(t("payrollReports.exportFailed"));
+    } finally {
+      setExporting(false);
+    }
+  }
 
   if (!canView) {
     return (
-      <Box sx={{ maxWidth: 800, mx: "auto" }}>
+      <PageShell width="narrow" sx={{ mx: "auto" }}>
         <PageHeader
           title={t("payroll.payslip")}
           breadcrumbs={[
@@ -48,21 +65,14 @@ export function PayslipPage() {
           ]}
         />
         <Card elevation={0} sx={{ border: 1, borderColor: "divider", borderRadius: 3 }}>
-          <Box sx={{ py: 8, textAlign: "center" }}>
-            <Typography variant="h6" sx={{ color: "text.secondary", mb: 1 }}>
-              {t("common.accessDenied")}
-            </Typography>
-            <Typography variant="body2" sx={{ color: "text.secondary" }}>
-              {t("common.noPermission")}
-            </Typography>
-          </Box>
+          <AccessDenied />
         </Card>
-      </Box>
+      </PageShell>
     );
   }
 
   return (
-    <Box sx={{ maxWidth: 800, mx: "auto" }}>
+    <PageShell width="narrow" sx={{ mx: "auto" }}>
       <PageHeader
         title={t("payroll.payslip")}
         subtitle={payslip?.employeeName}
@@ -72,9 +82,22 @@ export function PayslipPage() {
           { label: t("payroll.payslip") },
         ]}
         actions={
-          <Button variant="outlined" onClick={() => navigate(-1)}>
-            {t("common.back")}
-          </Button>
+          <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+            <Button
+              variant="outlined"
+              color="error"
+              size="small"
+              aria-busy={exporting}
+              startIcon={exporting ? <CircularProgress size={16} /> : <PictureAsPdf />}
+              onClick={handleExportPdf}
+              disabled={exporting || !payslip}
+            >
+              {t("payrollReports.exportPdf")}
+            </Button>
+            <Button variant="outlined" onClick={() => navigate(-1)}>
+              {t("common.back")}
+            </Button>
+          </Box>
         }
       />
 
@@ -123,10 +146,10 @@ export function PayslipPage() {
 
             <Divider sx={{ my: 3 }} />
 
-            <Typography variant="h6" sx={{ fontWeight: 600, fontSize: "0.9375rem", mb: 2 }}>
+            <Typography id={earningsTitleId} variant="h6" sx={{ fontWeight: 600, fontSize: "0.9375rem", mb: 2 }}>
               {t("payroll.earnings")}
             </Typography>
-            <TableContainer sx={{ mb: 3 }}>
+            <TableRegion labelId={earningsTitleId} sx={{ mb: 3 }}>
               <Table size="small">
                 <TableHead>
                   <TableRow>
@@ -143,20 +166,22 @@ export function PayslipPage() {
                     </TableCell>
                     <TableCell align="right">
                       <Typography variant="body2" sx={{ fontWeight: 500, fontVariantNumeric: "tabular-nums" }}>
-                        {payslip.basicSalary.toLocaleString()}
+                        {formatNumber(payslip.basicSalary)}
                       </Typography>
                     </TableCell>
                   </TableRow>
                   {payslip.items
-                    .filter((item) => item.amount > 0)
-                    .map((item) => (
-                      <TableRow key={item.id}>
+                    .filter((item) => !isDeductionComponentType(item.type))
+                    .map((item, index) => (
+                      <TableRow key={index}>
                         <TableCell>
-                          <Typography variant="body2">{item.name}</Typography>
+                          <Typography variant="body2">
+                            {item.componentName}
+                          </Typography>
                         </TableCell>
                         <TableCell align="right">
                           <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums" }}>
-                            +{item.amount.toLocaleString()}
+                            +{formatNumber(item.amount)}
                           </Typography>
                         </TableCell>
                       </TableRow>
@@ -169,20 +194,20 @@ export function PayslipPage() {
                     </TableCell>
                     <TableCell align="right" sx={{ borderBottom: "none" }}>
                       <Typography variant="body2" sx={{ fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
-                        {payslip.grossSalary.toLocaleString()}
+                        {formatNumber(payslip.grossSalary)}
                       </Typography>
                     </TableCell>
                   </TableRow>
                 </TableBody>
               </Table>
-            </TableContainer>
+            </TableRegion>
 
             <Divider sx={{ my: 2 }} />
 
-            <Typography variant="h6" sx={{ fontWeight: 600, fontSize: "0.9375rem", mb: 2 }}>
+            <Typography id={deductionsTitleId} variant="h6" sx={{ fontWeight: 600, fontSize: "0.9375rem", mb: 2 }}>
               {t("payroll.deductions")}
             </Typography>
-            <TableContainer sx={{ mb: 3 }}>
+            <TableRegion labelId={deductionsTitleId} sx={{ mb: 3 }}>
               <Table size="small">
                 <TableHead>
                   <TableRow>
@@ -192,20 +217,22 @@ export function PayslipPage() {
                 </TableHead>
                 <TableBody>
                   {payslip.items
-                    .filter((item) => item.amount < 0)
-                    .map((item) => (
-                      <TableRow key={item.id}>
+                    .filter((item) => isDeductionComponentType(item.type))
+                    .map((item, index) => (
+                      <TableRow key={index}>
                         <TableCell>
-                          <Typography variant="body2">{item.name}</Typography>
+                          <Typography variant="body2">
+                            {item.componentName}
+                          </Typography>
                         </TableCell>
                         <TableCell align="right">
                           <Typography variant="body2" sx={{ color: "error.main", fontVariantNumeric: "tabular-nums" }}>
-                            {item.amount.toLocaleString()}
+                            {formatNumber(item.amount)}
                           </Typography>
                         </TableCell>
                       </TableRow>
                     ))}
-                  {payslip.items.filter((item) => item.amount < 0).length === 0 && (
+                  {payslip.items.filter((item) => isDeductionComponentType(item.type)).length === 0 && (
                     <TableRow>
                       <TableCell colSpan={2}>
                         <Typography variant="body2" sx={{ color: "text.secondary" }}>
@@ -216,7 +243,7 @@ export function PayslipPage() {
                   )}
                 </TableBody>
               </Table>
-            </TableContainer>
+            </TableRegion>
 
             <Divider sx={{ my: 2 }} />
 
@@ -234,7 +261,7 @@ export function PayslipPage() {
                 {t("payroll.netSalary")}
               </Typography>
               <Typography variant="h5" sx={{ fontWeight: 700, color: "primary.main" }}>
-                {payslip.netSalary.toLocaleString()}
+                {formatNumber(payslip.netSalary)}
               </Typography>
             </Box>
 
@@ -253,6 +280,6 @@ export function PayslipPage() {
           </Box>
         </Card>
       )}
-    </Box>
+    </PageShell>
   );
 }

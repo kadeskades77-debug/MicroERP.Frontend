@@ -1,0 +1,819 @@
+import Assessment from "@mui/icons-material/Assessment";
+import CheckCircle from "@mui/icons-material/CheckCircle";
+import DownloadIcon from "@mui/icons-material/Download";
+import EmojiEvents from "@mui/icons-material/EmojiEvents";
+import Groups from "@mui/icons-material/Groups";
+import Warning from "@mui/icons-material/Warning";
+import {
+  Alert,
+  Box,
+  Button,
+  CircularProgress,
+  Grid,
+  Link as MuiLink,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+  Typography,
+  useMediaQuery,
+  useTheme,
+} from "@mui/material";
+import { alpha, lighten } from "@mui/material/styles";
+import { useMemo, useState } from "react";
+import { Link as RouterLink } from "react-router-dom";
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
+
+import { hasPermission, permissions } from "../../../app/authorization";
+import { useTranslation } from "../../../app/i18n";
+import { useSnackbar } from "../../../app/providers/SnackbarContext";
+import { chartTokens } from "../../../app/theme/tokens";
+import { useAuthStore } from "../../auth/store/authStore";
+import { getApiErrorMessage } from "../../../services/api/apiError";
+import { AccessDenied, EmptyState, PageError, PageHeader, PageShell, PageLoading, SectionCard, StatCard , TableRegion } from "../../../components";
+import { PeriodSelector } from "../components/PeriodSelector";
+import { ScoreChip } from "../components/ScoreChip";
+import { useAttendancePerformanceDashboard } from "../hooks/useAttendancePerformance";
+import { useAttendancePerformanceStatistics } from "../hooks/useAttendancePerformance";
+import { useAttendancePerformanceEmployeesSummary } from "../hooks/useAttendancePerformance";
+import { useAttendancePerformanceDepartmentsSummary } from "../hooks/useAttendancePerformance";
+import { useAttendancePerformanceTop } from "../hooks/useAttendancePerformance";
+import { useAttendancePerformanceLowest } from "../hooks/useAttendancePerformance";
+import { useCalculateAttendancePerformanceAll } from "../hooks/useAttendancePerformance";
+import { exportPerformanceReport } from "../utils/exportPerformance";
+import type { AttendancePerformanceSummaryDto } from "../types/attendance.types";
+import { getScoreColor } from "../utils/scoreColor";
+
+export function AttendancePerformancePage() {
+  const { t } = useTranslation();
+  const { currentUser } = useAuthStore();
+  const { showSuccess, showError } = useSnackbar();
+  const theme = useTheme();
+  const isDark = theme.palette.mode === "dark";
+  const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+
+  const accent = (main: string) => (isDark ? lighten(main, 0.3) : main);
+  const CHART_COLORS = [
+    accent(theme.palette.success.main),
+    // Light info 2.77:1 < 3:1 → 4.10:1 (SC 1.4.11); dark keeps accent(info.main)
+    isDark ? accent(theme.palette.info.main) : chartTokens.seriesLight.info,
+    accent(theme.palette.warning.main),
+    accent(theme.palette.error.main),
+  ];
+  const [exporting, setExporting] = useState(false);
+
+  const now = new Date();
+  const [selectedYear, setSelectedYear] = useState(now.getFullYear());
+  const [selectedMonth, setSelectedMonth] = useState(now.getMonth() + 1);
+
+  const canView = hasPermission(
+    currentUser?.permissions,
+    permissions.attendancePerformance.view,
+  );
+
+  const canCreate = hasPermission(
+    currentUser?.permissions,
+    permissions.attendancePerformance.create,
+  );
+
+  const yearOptions = useMemo(() => {
+    const currentYear = new Date().getFullYear();
+    return Array.from({ length: 5 }, (_, i) => currentYear - i);
+  }, []);
+
+  // ── Data hooks ──────────────────────────────────────────────
+  const { data: dashData, isLoading: dashLoading, isError: dashError } =
+    useAttendancePerformanceDashboard(selectedYear, selectedMonth);
+  const dash = dashData?.data;
+
+  const { data: statsData, isLoading: statsLoading, isError: statsError } =
+    useAttendancePerformanceStatistics(selectedYear, selectedMonth);
+  const stats = statsData?.data;
+
+  const { data: empSummaryData } =
+    useAttendancePerformanceEmployeesSummary(selectedYear, selectedMonth);
+  const empSummary = empSummaryData?.data;
+
+  const { data: deptSummaryData } =
+    useAttendancePerformanceDepartmentsSummary(selectedYear, selectedMonth);
+  const deptSummary = deptSummaryData?.data;
+
+  const calculateAll = useCalculateAttendancePerformanceAll();
+
+  const { data: topData, isLoading: topLoading } =
+    useAttendancePerformanceTop(selectedYear, selectedMonth, 5);
+  const topEmployees = topData?.data;
+
+  const { data: lowData, isLoading: lowLoading } =
+    useAttendancePerformanceLowest(selectedYear, selectedMonth, 5);
+  const lowEmployees = lowData?.data;
+
+  // ── Export handler ──────────────────────────────────────────
+  function handleExport() {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      exportPerformanceReport({
+        empSummary: empSummary ?? [],
+        deptSummary: deptSummary ?? [],
+        topEmployees: topEmployees ?? [],
+        lowEmployees: lowEmployees ?? [],
+        year: selectedYear,
+        month: selectedMonth,
+        t,
+      });
+      showSuccess(t("attendance.performance.exportSuccess"));
+    } catch {
+      showError(t("attendance.performance.exportFailed"));
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  // ── Calculate (create) performance for the selected period ──
+  async function handleCalculateAll() {
+    if (calculateAll.isPending) return;
+
+    try {
+      await calculateAll.mutateAsync({
+        year: selectedYear,
+        month: selectedMonth,
+      });
+      showSuccess(t("attendance.performance.calculateSuccess"));
+    } catch (error) {
+      showError(
+        getApiErrorMessage(
+          error,
+          t("attendance.performance.calculateFailed"),
+        ),
+      );
+    }
+  }
+
+  // ── Permission gate ─────────────────────────────────────────
+  if (!canView) {
+    return (
+      <PageShell width="full" padding="page">
+        <PageHeader
+          title={t("attendance.performanceTitle")}
+          subtitle={t("attendance.performanceDescription")}
+          breadcrumbs={[
+            { label: t("common.home"), to: "/" },
+            { label: t("attendance.listTitle"), to: "/attendance" },
+            { label: t("attendance.performanceTitle") },
+          ]}
+        />
+        <AccessDenied />
+      </PageShell>
+    );
+  }
+
+  // ── Loading state (initial load) ────────────────────────────
+  if (dashLoading || statsLoading) {
+    return (
+      <PageShell width="full" padding="page">
+        <PageHeader
+          title={t("attendance.performanceTitle")}
+          subtitle={t("attendance.performanceDescription")}
+          breadcrumbs={[
+            { label: t("common.home"), to: "/" },
+            { label: t("attendance.listTitle"), to: "/attendance" },
+            { label: t("attendance.performanceTitle") },
+          ]}
+        />
+        <PageLoading message={t("attendance.performance.loadingPerformance")} />
+      </PageShell>
+    );
+  }
+
+  // ── Error state ─────────────────────────────────────────────
+  if (dashError || statsError) {
+    return (
+      <PageShell width="full" padding="page">
+        <PageHeader
+          title={t("attendance.performanceTitle")}
+          subtitle={t("attendance.performanceDescription")}
+          breadcrumbs={[
+            { label: t("common.home"), to: "/" },
+            { label: t("attendance.listTitle"), to: "/attendance" },
+            { label: t("attendance.performanceTitle") },
+          ]}
+        />
+        <PageError message={t("attendance.performance.loadError")} />
+      </PageShell>
+    );
+  }
+
+  // ── Empty state ─────────────────────────────────────────────
+  // The dashboard endpoint zero-fills when the selected period has no
+  // AttendancePerformance records, so absence of data is detected via
+  // evaluatedEmployees === 0 rather than a null dashboard payload.
+  if (!dash || !stats || dash.evaluatedEmployees === 0) {
+    return (
+      <PageShell width="full" padding="page">
+        <PageHeader
+          title={t("attendance.performanceTitle")}
+          subtitle={t("attendance.performanceDescription")}
+          breadcrumbs={[
+            { label: t("common.home"), to: "/" },
+            { label: t("attendance.listTitle"), to: "/attendance" },
+            { label: t("attendance.performanceTitle") },
+          ]}
+          actions={
+            <PeriodSelector
+              year={selectedYear}
+              month={selectedMonth}
+              yearOptions={yearOptions}
+              onYearChange={setSelectedYear}
+              onMonthChange={setSelectedMonth}
+            />
+          }
+        />
+        <EmptyState
+          icon={<Assessment sx={{ fontSize: "3rem" }} />}
+          title={t("attendance.performance.noData")}
+          description={t("attendance.performance.noDataDescription")}
+          action={
+            canCreate ? (
+              <Button
+                variant="contained"
+                onClick={() => {
+                  void handleCalculateAll();
+                }}
+                disabled={calculateAll.isPending}
+                startIcon={
+                  calculateAll.isPending ? (
+                    <CircularProgress size={16} color="inherit" />
+                  ) : undefined
+                }
+                sx={{ textTransform: "none" }}
+              >
+                {t("attendance.performance.calculatePerformance")}
+              </Button>
+            ) : undefined
+          }
+        />
+      </PageShell>
+    );
+  }
+
+  // ── Score distribution chart data ───────────────────────────
+  const scoreDistributionData = [
+    { name: t("attendance.performance.excellentCount"), value: dash.excellentCount },
+    { name: t("attendance.performance.goodCount"), value: dash.goodCount },
+    { name: t("attendance.performance.averageCount"), value: dash.averageCount },
+    { name: t("attendance.performance.weakCount"), value: dash.weakCount },
+  ].filter((item) => item.value > 0);
+
+  const hasScoreDistribution = scoreDistributionData.length > 0;
+  const hasTopEmployees = topEmployees && topEmployees.length > 0;
+  const hasLowEmployees = lowEmployees && lowEmployees.length > 0;
+  const hasEmpSummary = empSummary && empSummary.length > 0;
+  const hasDeptSummary = deptSummary && deptSummary.length > 0;
+
+  return (
+    <PageShell width="full" padding="page">
+      {/* ═══ Page Header ═══ */}
+      <PageHeader
+        title={t("attendance.performanceTitle")}
+        subtitle={t("attendance.performanceDescription")}
+        breadcrumbs={[
+          { label: t("common.home"), to: "/" },
+          { label: t("attendance.listTitle"), to: "/attendance" },
+          { label: t("attendance.performanceTitle") },
+        ]}
+        actions={
+          <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={exporting ? <CircularProgress size={16} /> : <DownloadIcon />}
+              onClick={handleExport}
+              disabled={exporting || (!empSummary?.length && !deptSummary?.length)}
+              sx={{ borderRadius: 2, textTransform: "none", fontWeight: 600 }}
+            >
+              {exporting ? t("attendance.performance.exporting") : t("attendance.performance.exportReport")}
+            </Button>
+            <PeriodSelector
+              year={selectedYear}
+              month={selectedMonth}
+              yearOptions={yearOptions}
+              onYearChange={setSelectedYear}
+              onMonthChange={setSelectedMonth}
+            />
+          </Box>
+        }
+      />
+
+      {/* ═══ KPI Row ═══ */}
+      <Box sx={{ mb: 3 }}>
+        <Grid container spacing={{ xs: 1.5, sm: 2 }}>
+          <Grid size={{ xs: 6, sm: 4, md: 3, lg: 2 }}>
+            <StatCard
+              icon={<Groups fontSize="small" />}
+              label={t("attendance.performance.totalEmployees")}
+              value={dash.totalEmployees}
+              color={accent(theme.palette.primary.main)}
+              lightColor={
+                isDark
+                  ? alpha(theme.palette.primary.main, 0.15)
+                  : theme.palette.primary.light
+              }
+            />
+          </Grid>
+          <Grid size={{ xs: 6, sm: 4, md: 3, lg: 2 }}>
+            <StatCard
+              icon={<CheckCircle fontSize="small" />}
+              label={t("attendance.performance.evaluatedEmployees")}
+              value={dash.evaluatedEmployees}
+              color={accent(theme.palette.success.main)}
+              lightColor={isDark ? "rgba(22,163,74,0.15)" : "#DCFCE7"}
+            />
+          </Grid>
+          <Grid size={{ xs: 6, sm: 4, md: 3, lg: 2 }}>
+            <StatCard
+              icon={<Assessment fontSize="small" />}
+              label={t("attendance.performance.averageScore")}
+              value={dash.averageScore.toFixed(1)}
+              color={getScoreColor(dash.averageScore, isDark)}
+              lightColor={isDark ? "rgba(14,165,233,0.15)" : "#E0F2FE"}
+            />
+          </Grid>
+          <Grid size={{ xs: 6, sm: 4, md: 3, lg: 2 }}>
+            <StatCard
+              icon={<EmojiEvents fontSize="small" />}
+              label={t("attendance.performance.highestScore")}
+              value={dash.highestScore}
+              color={accent(theme.palette.success.main)}
+              lightColor={isDark ? "rgba(22,163,74,0.15)" : "#DCFCE7"}
+            />
+          </Grid>
+          <Grid size={{ xs: 6, sm: 4, md: 3, lg: 2 }}>
+            <StatCard
+              icon={<Warning fontSize="small" />}
+              label={t("attendance.performance.totalPenaltyPoints")}
+              value={dash.totalPenaltyPoints.toFixed(1)}
+              color={accent(theme.palette.error.main)}
+              lightColor={isDark ? "rgba(220,38,38,0.15)" : "#FEE2E2"}
+            />
+          </Grid>
+          <Grid size={{ xs: 6, sm: 4, md: 3, lg: 2 }}>
+            <StatCard
+              icon={<Warning fontSize="small" />}
+              label={t("attendance.performance.totalLateMinutes")}
+              value={dash.totalLateMinutes}
+              color={theme.palette.warning.main}
+              lightColor={isDark ? "rgba(245,158,11,0.15)" : "#FEF3C7"}
+            />
+          </Grid>
+        </Grid>
+      </Box>
+
+      {/* ═══ Dashboard Summary & Score Distribution ═══ */}
+      <Grid container spacing={3} sx={{ mb: 3 }}>
+        <Grid size={{ xs: 12, md: hasScoreDistribution ? 7 : 12 }}>
+          <SectionCard title={t("attendance.performance.dashboardSummary")}>
+            <Grid container spacing={2}>
+              <Grid size={{ xs: 6, sm: 4 }}>
+                <StatItem
+                  label={t("attendance.performance.lowestScore")}
+                  value={dash.lowestScore}
+                  color={getScoreColor(dash.lowestScore, isDark)}
+                />
+              </Grid>
+              <Grid size={{ xs: 6, sm: 4 }}>
+                <StatItem
+                  label={t("attendance.performance.totalAbsentDays")}
+                      value={dash.totalAbsentDays}
+                      color={accent(theme.palette.error.main)}
+                />
+              </Grid>
+              <Grid size={{ xs: 6, sm: 4 }}>
+                <StatItem
+                  label={t("attendance.performance.totalLostTimeMinutes")}
+                  value={dash.totalLostTimeMinutes}
+                  color={theme.palette.warning.main}
+                />
+              </Grid>
+              {stats && (
+                <>
+                  <Grid size={{ xs: 6, sm: 4 }}>
+                    <StatItem
+                      label={t("attendance.performance.excellentCount")}
+                      value={stats.excellentEmployees}
+                      color={accent(theme.palette.success.main)}
+                    />
+                  </Grid>
+                  <Grid size={{ xs: 6, sm: 4 }}>
+                    <StatItem
+                      label={t("attendance.performance.goodCount")}
+                      value={stats.goodEmployees}
+                      color={accent(theme.palette.info.main)}
+                    />
+                  </Grid>
+                  <Grid size={{ xs: 6, sm: 4 }}>
+                    <StatItem
+                      label={t("attendance.performance.weakCount")}
+                      value={stats.weakEmployees}
+                      color={accent(theme.palette.error.main)}
+                    />
+                  </Grid>
+                </>
+              )}
+            </Grid>
+          </SectionCard>
+        </Grid>
+
+        {hasScoreDistribution && (
+          <Grid size={{ xs: 12, md: 5 }}>
+            <SectionCard title={t("attendance.performance.scoreDistribution")} noPadding>
+              <Box sx={{ p: 3, display: "flex", alignItems: "center", gap: 3 }}>
+                <Box sx={{ width: 160, height: 160, flexShrink: 0 }} aria-hidden="true">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={scoreDistributionData}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={45}
+                        outerRadius={70}
+                        paddingAngle={3}
+                        dataKey="value"
+                        isAnimationActive={!reduceMotion}
+                      >
+                        {scoreDistributionData.map((_, index) => (
+                          <Cell
+                            key={`cell-${index}`}
+                            fill={CHART_COLORS[index % CHART_COLORS.length]}
+                          />
+                        ))}
+                      </Pie>
+                      <Tooltip
+                        formatter={(value: number) => [String(value), ""]}
+                        contentStyle={{
+                          backgroundColor: theme.palette.background.paper,
+                          border: `1px solid ${theme.palette.divider}`,
+                          borderRadius: 8,
+                          fontSize: "0.8125rem",
+                        }}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </Box>
+                <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+                  {scoreDistributionData.map((item, index) => (
+                    <Box key={item.name} sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+                      <Box
+                        sx={{
+                          width: 12,
+                          height: 12,
+                          borderRadius: 0.5,
+                          bgcolor: CHART_COLORS[index % CHART_COLORS.length],
+                          flexShrink: 0,
+                        }}
+                      />
+                      <Typography variant="body2" sx={{ color: "text.secondary", fontSize: "0.8125rem" }}>
+                        {item.name}
+                      </Typography>
+                      <Typography variant="body2" sx={{ fontWeight: 600, ms: "auto" }}>
+                        {item.value}
+                      </Typography>
+                    </Box>
+                  ))}
+                </Box>
+              </Box>
+            </SectionCard>
+          </Grid>
+        )}
+      </Grid>
+
+      {/* ═══ Top / Lowest Performers ═══ */}
+      <Grid container spacing={3} sx={{ mb: 3 }}>
+        <Grid size={{ xs: 12, md: 6 }}>
+          <SectionCard title={t("attendance.performance.topPerformers")} noPadding>
+            {topLoading ? (
+              <Box sx={{ p: 3 }}>
+                <PageLoading />
+              </Box>
+            ) : !hasTopEmployees ? (
+              <Box sx={{ p: 3 }}>
+                <Alert severity="info">{t("attendance.performance.noTopData")}</Alert>
+              </Box>
+            ) : (
+              <TableRegion label={t("attendance.performance.topPerformers")}>
+                <Table size="small">
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>{t("attendance.performance.employee")}</TableCell>
+                      <TableCell>{t("attendance.performance.department")}</TableCell>
+                      <TableCell align="right">{t("attendance.performance.score")}</TableCell>
+                      <TableCell align="right">{t("attendance.performance.attendanceRate")}</TableCell>
+                      <TableCell align="right">{t("attendance.performance.punctualityRate")}</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {topEmployees.map((emp) => (
+                      <TableRow key={emp.employeeId}>
+                        <TableCell>
+                          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                            <EmojiEvents fontSize="small" sx={{ color: "warning.main" }} />
+                            <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                              {emp.employeeName}
+                            </Typography>
+                          </Box>
+                        </TableCell>
+                        <TableCell>
+                          <Typography variant="body2" color="text.secondary">
+                            {emp.departmentName}
+                          </Typography>
+                        </TableCell>
+                        <TableCell align="right">
+                          <Typography
+                            variant="body2"
+                            sx={{ fontWeight: 600, color: getScoreColor(emp.attendanceScore, isDark) }}
+                          >
+                            {emp.attendanceScore}
+                          </Typography>
+                        </TableCell>
+                        <TableCell align="right">
+                          {emp.attendanceRate.toFixed(1)}%
+                        </TableCell>
+                        <TableCell align="right">
+                          {emp.punctualityRate.toFixed(1)}%
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableRegion>
+            )}
+          </SectionCard>
+        </Grid>
+
+        <Grid size={{ xs: 12, md: 6 }}>
+          <SectionCard title={t("attendance.performance.lowestPerformers")} noPadding>
+            {lowLoading ? (
+              <Box sx={{ p: 3 }}>
+                <PageLoading />
+              </Box>
+            ) : !hasLowEmployees ? (
+              <Box sx={{ p: 3 }}>
+                <Alert severity="success">{t("attendance.performance.noLowData")}</Alert>
+              </Box>
+            ) : (
+              <TableRegion label={t("attendance.performance.lowestPerformers")}>
+                <Table size="small">
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>{t("attendance.performance.employee")}</TableCell>
+                      <TableCell>{t("attendance.performance.department")}</TableCell>
+                      <TableCell align="right">{t("attendance.performance.score")}</TableCell>
+                      <TableCell align="right">{t("attendance.performance.attendanceRate")}</TableCell>
+                      <TableCell align="right">{t("attendance.performance.punctualityRate")}</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {lowEmployees.map((emp) => (
+                      <TableRow key={emp.employeeId}>
+                        <TableCell>
+                          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                            <Warning fontSize="small" sx={{ color: "error.main" }} />
+                            <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                              {emp.employeeName}
+                            </Typography>
+                          </Box>
+                        </TableCell>
+                        <TableCell>
+                          <Typography variant="body2" color="text.secondary">
+                            {emp.departmentName}
+                          </Typography>
+                        </TableCell>
+                        <TableCell align="right">
+                          <Typography
+                            variant="body2"
+                            sx={{ fontWeight: 600, color: getScoreColor(emp.attendanceScore, isDark) }}
+                          >
+                            {emp.attendanceScore}
+                          </Typography>
+                        </TableCell>
+                        <TableCell align="right">
+                          {emp.attendanceRate.toFixed(1)}%
+                        </TableCell>
+                        <TableCell align="right">
+                          {emp.punctualityRate.toFixed(1)}%
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableRegion>
+            )}
+          </SectionCard>
+        </Grid>
+      </Grid>
+
+      {/* ═══ Employee Performance Summary Table ═══ */}
+      {hasEmpSummary && (
+        <Box sx={{ mb: 3 }}>
+          <SectionCard title={t("attendance.performance.employeeSummary")} noPadding>
+            <TableRegion label={t("attendance.reports.employeeReport")}>
+              <Table size="small">
+                <TableHead>
+                  <TableRow>
+                    <TableCell>{t("attendance.performance.employee")}</TableCell>
+                    <TableCell align="right">{t("attendance.performance.score")}</TableCell>
+                    <TableCell align="right">{t("attendance.performance.presentDays")}</TableCell>
+                    <TableCell align="right">{t("attendance.performance.absentDays")}</TableCell>
+                    <TableCell align="right">{t("attendance.performance.partialAttendance")}</TableCell>
+                    <TableCell align="right">{t("attendance.performance.lateMinutes")}</TableCell>
+                    <TableCell align="right">{t("attendance.performance.lostTimeMinutes")}</TableCell>
+                    <TableCell align="right">{t("attendance.performance.earlyLeaveDays")}</TableCell>
+                    <TableCell align="right">{t("attendance.performance.annualLeave")}</TableCell>
+                    <TableCell align="right">{t("attendance.performance.sickLeave")}</TableCell>
+                    <TableCell align="right">{t("attendance.performance.unpaidLeave")}</TableCell>
+                    <TableCell align="right">{t("attendance.performance.penaltyPoints")}</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {empSummary.map((emp: AttendancePerformanceSummaryDto) => (
+                    <TableRow key={emp.employeeId}>
+                      <TableCell>
+                        <MuiLink
+                          component={RouterLink}
+                          to={`/attendance/performance/employee/${emp.employeeId}`}
+                          sx={{ textDecoration: "none", color: "inherit" }}
+                        >
+                          <Typography variant="body2" sx={{ fontWeight: 500, "&:hover": { color: "primary.main" } }}>
+                            {emp.employeeName}
+                          </Typography>
+                        </MuiLink>
+                      </TableCell>
+                      <TableCell align="right">
+                        <ScoreChip score={emp.attendanceScore} isDark={isDark} />
+                      </TableCell>
+                      <TableCell align="right">{emp.presentDays}</TableCell>
+                      <TableCell align="right">
+                        <Typography
+                          variant="body2"
+                          color={emp.absentDays > 0 ? "error.main" : undefined}
+                          sx={{ fontWeight: emp.absentDays > 0 ? 600 : 400 }}
+                        >
+                          {emp.absentDays}
+                        </Typography>
+                      </TableCell>
+                      <TableCell align="right">{emp.partialAttendanceDays}</TableCell>
+                      <TableCell align="right">
+                        <Typography
+                          variant="body2"
+                          color={emp.totalLateMinutes > 0 ? "warning.main" : undefined}
+                          sx={{ fontWeight: emp.totalLateMinutes > 0 ? 600 : 400 }}
+                        >
+                          {emp.totalLateMinutes}
+                        </Typography>
+                      </TableCell>
+                      <TableCell align="right">
+                        <Typography
+                          variant="body2"
+                          color={emp.totalLostTimeMinutes > 0 ? "warning.main" : undefined}
+                          sx={{ fontWeight: emp.totalLostTimeMinutes > 0 ? 600 : 400 }}
+                        >
+                          {emp.totalLostTimeMinutes}
+                        </Typography>
+                      </TableCell>
+                      <TableCell align="right">{emp.earlyLeaveDays}</TableCell>
+                      <TableCell align="right">{emp.annualLeaveDays}</TableCell>
+                      <TableCell align="right">{emp.sickLeaveDays}</TableCell>
+                      <TableCell align="right">{emp.unpaidLeaveDays}</TableCell>
+                      <TableCell align="right">
+                        <Typography
+                          variant="body2"
+                          color={emp.totalPenaltyPoints > 0 ? "error.main" : undefined}
+                          sx={{ fontWeight: emp.totalPenaltyPoints > 0 ? 600 : 400 }}
+                        >
+                          {emp.totalPenaltyPoints.toFixed(1)}
+                        </Typography>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableRegion>
+          </SectionCard>
+        </Box>
+      )}
+
+      {/* ═══ Department Performance Table ═══ */}
+      {hasDeptSummary && (
+        <Box sx={{ mb: 3 }}>
+          <SectionCard title={t("attendance.performance.departmentPerformance")} noPadding>
+            <TableRegion label={t("attendance.reports.departmentReport")}>
+              <Table size="small">
+                <TableHead>
+                  <TableRow>
+                    <TableCell>{t("attendance.performance.department")}</TableCell>
+                    <TableCell align="right">{t("attendance.performance.employeesCount")}</TableCell>
+                    <TableCell align="right">{t("attendance.performance.score")}</TableCell>
+                    <TableCell align="right">{t("attendance.performance.totalPresentDays")}</TableCell>
+                    <TableCell align="right">{t("attendance.performance.totalAbsentDays")}</TableCell>
+                    <TableCell align="right">{t("attendance.performance.totalPartialDays")}</TableCell>
+                    <TableCell align="right">{t("attendance.performance.lateMinutes")}</TableCell>
+                    <TableCell align="right">{t("attendance.performance.lostTimeMinutes")}</TableCell>
+                    <TableCell align="right">{t("attendance.performance.totalEarlyLeaveMinutes")}</TableCell>
+                    <TableCell align="right">{t("attendance.performance.penaltyPoints")}</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {deptSummary.map((dept) => (
+                    <TableRow key={dept.departmentId}>
+                      <TableCell>
+                        <MuiLink
+                          component={RouterLink}
+                          to={`/attendance/performance/department/${dept.departmentId}`}
+                          sx={{ textDecoration: "none", color: "inherit" }}
+                        >
+                          <Typography variant="body2" sx={{ fontWeight: 500, "&:hover": { color: "primary.main" } }}>
+                            {dept.departmentName}
+                          </Typography>
+                        </MuiLink>
+                      </TableCell>
+                      <TableCell align="right">{dept.employeesCount}</TableCell>
+                      <TableCell align="right">
+                        <ScoreChip score={dept.averageScore} isDark={isDark} />
+                      </TableCell>
+                      <TableCell align="right">{dept.totalPresentDays}</TableCell>
+                      <TableCell align="right">
+                        <Typography
+                          variant="body2"
+                          color={dept.totalAbsentDays > 0 ? "error.main" : undefined}
+                          sx={{ fontWeight: dept.totalAbsentDays > 0 ? 600 : 400 }}
+                        >
+                          {dept.totalAbsentDays}
+                        </Typography>
+                      </TableCell>
+                      <TableCell align="right">{dept.totalPartialAttendanceDays}</TableCell>
+                      <TableCell align="right">
+                        <Typography
+                          variant="body2"
+                          color={dept.totalLateMinutes > 0 ? "warning.main" : undefined}
+                          sx={{ fontWeight: dept.totalLateMinutes > 0 ? 600 : 400 }}
+                        >
+                          {dept.totalLateMinutes}
+                        </Typography>
+                      </TableCell>
+                      <TableCell align="right">
+                        <Typography
+                          variant="body2"
+                          color={dept.totalLostTimeMinutes > 0 ? "warning.main" : undefined}
+                          sx={{ fontWeight: dept.totalLostTimeMinutes > 0 ? 600 : 400 }}
+                        >
+                          {dept.totalLostTimeMinutes}
+                        </Typography>
+                      </TableCell>
+                      <TableCell align="right">{dept.totalEarlyLeaveMinutes}</TableCell>
+                      <TableCell align="right">
+                        <Typography
+                          variant="body2"
+                          color={dept.totalPenaltyPoints > 0 ? "error.main" : undefined}
+                          sx={{ fontWeight: dept.totalPenaltyPoints > 0 ? 600 : 400 }}
+                        >
+                          {dept.totalPenaltyPoints.toFixed(1)}
+                        </Typography>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableRegion>
+          </SectionCard>
+        </Box>
+      )}
+    </PageShell>
+  );
+}
+
+// ── Helper sub-components ──────────────────────────────────────
+
+function StatItem({
+  label,
+  value,
+  color,
+}: {
+  label: string;
+  value: number;
+  color: string;
+}) {
+  return (
+    <Box>
+      <Typography variant="h5" sx={{ fontWeight: 700, color, lineHeight: 1.2 }}>
+        {value}
+      </Typography>
+      <Typography
+        variant="body2"
+        sx={{ color: "text.secondary", fontSize: "0.75rem", fontWeight: 500 }}
+      >
+        {label}
+      </Typography>
+    </Box>
+  );
+}

@@ -1,13 +1,16 @@
+import { CacheProvider } from "@emotion/react";
 import { CssBaseline, ThemeProvider } from "@mui/material";
 import {
   QueryClient,
   QueryClientProvider,
 } from "@tanstack/react-query";
+import { useMemo } from "react";
 import type { ReactNode } from "react";
 
 import { useAppSettings } from "./AppSettingsContext";
 import { AppSettingsProvider } from "./AppSettingsProvider";
 import { SnackbarProvider } from "./SnackbarProvider";
+import { ltrCache, rtlCache } from "../theme/emotionCache";
 import { createAppTheme } from "../theme/theme";
 
 interface AppProvidersProps {
@@ -26,13 +29,18 @@ const queryClient = new QueryClient({
 function ThemeManager({ children }: { children: ReactNode }) {
   const { direction, themeMode } = useAppSettings();
 
-  const theme = createAppTheme(direction, themeMode);
+  const theme = useMemo(
+    () => createAppTheme(direction, themeMode),
+    [direction, themeMode],
+  );
 
   return (
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
-      <SnackbarProvider>{children}</SnackbarProvider>
-    </ThemeProvider>
+    <CacheProvider value={direction === "rtl" ? rtlCache : ltrCache}>
+      <ThemeProvider theme={theme}>
+        <CssBaseline enableColorScheme />
+        <SnackbarProvider>{children}</SnackbarProvider>
+      </ThemeProvider>
+    </CacheProvider>
   );
 }
 

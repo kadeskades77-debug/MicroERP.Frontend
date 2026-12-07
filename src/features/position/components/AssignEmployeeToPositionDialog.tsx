@@ -1,5 +1,6 @@
 import {
   Alert,
+  Box,
   Button,
   CircularProgress,
   Dialog,
@@ -12,17 +13,20 @@ import {
   Select,
   Typography,
 } from "@mui/material";
-import { useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { useTranslation } from "../../../app/i18n";
 import { useSnackbar } from "../../../app/providers/SnackbarContext";
 import { useEmployeeLookup } from "../../employee/hooks/useEmployeeLookup";
+import { useEmployees } from "../../employee/hooks/useEmployees";
 import { useAssignPosition } from "../../employee/hooks/useAssignPosition";
 import {
   getLocalizedName,
   type LookupDto,
 } from "../../employee/types/employee.types";
+import { employeeKeys } from "../../employee/query-keys";
+import { getApiErrorMessage } from "../../../services/api/apiError";
 import { positionKeys } from "../query-keys";
 
 interface AssignEmployeeToPositionDialogProps {
@@ -46,9 +50,22 @@ export function AssignEmployeeToPositionDialog({
   const assignPosition = useAssignPosition();
   const { data: employeeLookupData, isLoading: employeesLoading } =
     useEmployeeLookup();
+  const { data: employeeListData } = useEmployees();
   const employees = employeeLookupData?.data ?? [];
 
+  const departmentByEmployeeId = useMemo(() => {
+    const map = new Map<number, string>();
+
+    for (const employee of employeeListData?.data ?? []) {
+      map.set(employee.id, employee.departmentName);
+    }
+
+    return map;
+  }, [employeeListData]);
+
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<number>(0);
+  const titleId = useId();
+  const descriptionId = useId();
 
   const availableEmployees = employees.filter(
     (emp: LookupDto) => !assignedEmployeeIds.includes(Number(emp.value)),
@@ -74,6 +91,9 @@ export function AssignEmployeeToPositionDialog({
             void queryClient.invalidateQueries({
               queryKey: positionKeys.detail(positionId),
             });
+            void queryClient.invalidateQueries({
+              queryKey: employeeKeys.all,
+            });
             handleClose();
           } else {
             showError(result.message || t("position.assignEmployeeError"));
@@ -87,12 +107,20 @@ export function AssignEmployeeToPositionDialog({
   }
 
   return (
-    <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ fontWeight: 600 }}>
+    <Dialog
+      open={open}
+      onClose={handleClose}
+      maxWidth="sm"
+      fullWidth
+      aria-labelledby={titleId}
+      aria-describedby={descriptionId}
+    >
+      <DialogTitle id={titleId} sx={{ fontWeight: 600 }}>
         {t("position.assignEmployee")}
       </DialogTitle>
       <DialogContent>
         <Typography
+          id={descriptionId}
           variant="body2"
           sx={{ mb: 2, color: "text.secondary" }}
         >
@@ -113,17 +141,47 @@ export function AssignEmployeeToPositionDialog({
             <MenuItem value={0}>
               <em>{t("position.selectEmployeePlaceholder")}</em>
             </MenuItem>
-            {availableEmployees.map((emp) => (
-              <MenuItem key={emp.value} value={Number(emp.value)}>
-                {getLocalizedName(emp, language)}
-              </MenuItem>
-            ))}
+            {availableEmployees.map((emp) => {
+              const employeeName = getLocalizedName(emp, language);
+              const departmentName = departmentByEmployeeId.get(
+                Number(emp.value),
+              );
+
+              return (
+                <MenuItem key={emp.value} value={Number(emp.value)}>
+                  <Box
+                    sx={{
+                      display: "flex",
+                      flexDirection: "column",
+                      minWidth: 0,
+                      width: "100%",
+                    }}
+                  >
+                    <Typography variant="body2">{employeeName}</Typography>
+                    {departmentName && (
+                      <Typography
+                        variant="caption"
+                        sx={{
+                          color: "text.secondary",
+                          fontSize: "0.75rem",
+                        }}
+                      >
+                        {departmentName}
+                      </Typography>
+                    )}
+                  </Box>
+                </MenuItem>
+              );
+            })}
           </Select>
         </FormControl>
 
         {assignPosition.isError && (
           <Alert severity="error" sx={{ mt: 2 }}>
-            {assignPosition.error?.message || t("position.assignEmployeeError")}
+            {getApiErrorMessage(
+              assignPosition.error,
+              t("position.assignEmployeeError"),
+            )}
           </Alert>
         )}
       </DialogContent>

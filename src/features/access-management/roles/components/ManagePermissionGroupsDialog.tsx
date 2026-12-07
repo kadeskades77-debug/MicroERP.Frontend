@@ -11,6 +11,7 @@ import {
 } from "@mui/material";
 import { useState } from "react";
 
+import { isProtectedSuperAdminGroupKey } from "../../../../app/authorization";
 import { useTranslation } from "../../../../app/i18n";
 import { useSnackbar } from "../../../../app/providers/SnackbarContext";
 import { useAllPermissionGroups } from "../hooks/useAllPermissionGroups";
@@ -43,7 +44,9 @@ export function ManagePermissionGroupsDialog({
   const allGroups = allGroupsData?.data ?? [];
   const currentKeys = currentData?.data?.permissionGroupKeys ?? [];
   const currentSet = new Set(currentKeys);
-  const availableToAdd = allGroups.filter((g) => !currentSet.has(g.key));
+  const availableToAdd = allGroups.filter(
+    (g) => !currentSet.has(g.key) && !isProtectedSuperAdminGroupKey(g.key),
+  );
   const currentDisplay = allGroups.filter((g) => currentSet.has(g.key));
   const [selectedToAdd, setSelectedToAdd] = useState<string[]>([]);
 
@@ -123,7 +126,11 @@ export function ManagePermissionGroupsDialog({
                       label={group.name}
                       color="primary"
                       variant="outlined"
-                      onDelete={() => handleRemove(group.key)}
+                      onDelete={
+                        isProtectedSuperAdminGroupKey(group.key)
+                          ? undefined
+                          : () => handleRemove(group.key)
+                      }
                       disabled={isMutating}
                       sx={{ fontWeight: 500 }}
                     />

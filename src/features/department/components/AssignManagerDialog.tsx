@@ -13,25 +13,16 @@ import {
   Select,
   Typography,
 } from "@mui/material";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { useTranslation } from "../../../app/i18n";
 import { useSnackbar } from "../../../app/providers/SnackbarContext";
-import { useAssignDepartmentManager } from "../hooks/useAssignDepartmentManager";
-import { useEmployeeLookup } from "../hooks/useEmployeeLookup";
-import { getLocalizedName } from "../../employee/types/employee.types";
-import { useQueryClient } from "@tanstack/react-query";
-import { departmentKeys } from "../query-keys";
-import { employeeKeys } from "../../employee/query-keys";
-import { apiClient } from "../../../services/api/apiClient";
-import type { ApiResult } from "../../../services/api/types";
 import { AssignPositionDialog } from "../../employee/components/AssignPositionDialog";
-
-interface EmployeeDetailDto {
-  id: number;
-  departmentId: number;
-  departmentName: string;
-}
+import { useEmployee } from "../../employee/hooks/useEmployee";
+import { useEmployeeLookup } from "../../employee/hooks/useEmployeeLookup";
+import { getLocalizedName } from "../../employee/types/employee.types";
+import { useAssignDepartmentManager } from "../hooks/useAssignDepartmentManager";
+import { useDepartments } from "../hooks/useDepartments";
 
 interface AssignManagerDialogProps {
   open: boolean;
@@ -48,9 +39,9 @@ export function AssignManagerDialog({
 }: AssignManagerDialogProps) {
   const { t, language } = useTranslation();
   const { showError, showSuccess } = useSnackbar();
-  const queryClient = useQueryClient();
   const assignManager = useAssignDepartmentManager();
   const { data: employeeData, isLoading: employeesLoading } = useEmployeeLookup();
+  const { data: departmentData } = useDepartments();
 
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<number | "">("");
   const [confirmationState, setConfirmationState] = useState<{
@@ -58,12 +49,16 @@ export function AssignManagerDialog({
     employeeCurrentDepartmentId: number;
     employeeCurrentDepartmentName: string;
   } | null>(null);
-  const [fetchingEmployee, setFetchingEmployee] = useState(false);
   const [assignPositionOpen, setAssignPositionOpen] = useState(false);
   const [assignedEmployeeId, setAssignedEmployeeId] = useState<number | null>(null);
   const [assignedEmployeeName, setAssignedEmployeeName] = useState("");
 
+  const employeeDetailQuery = useEmployee(Number(selectedEmployeeId) || 0);
+  const titleId = useId();
+  const descriptionId = useId();
+
   const employees = employeeData?.data ?? [];
+  const departments = departmentData?.data ?? [];
 
   function handleClose() {
     setSelectedEmployeeId("");
@@ -74,102 +69,87 @@ export function AssignManagerDialog({
     onClose();
   }
 
-  async function handleInitialSubmit() {
+  function handleInitialSubmit() {
     if (!selectedEmployeeId) return;
 
-    setFetchingEmployee(true);
-    try {
-      const response = await apiClient.get<ApiResult<EmployeeDetailDto>>(
-        `/Employee/${selectedEmployeeId}`,
-      );
-      const employeeDept = response.data.data?.departmentId;
-      setFetchingEmployee(false);
-
-      if (!employeeDept) {
-        showError(t("department.assignManagerError"));
-        return;
-      }
-
-      assignManager.mutate(
-        {
-          departmentId,
-          data: {
-            managerEmployeeId: Number(selectedEmployeeId),
-          },
-        },
-        {
-          onSuccess: (result) => {
-            if (result.success) {
-              if (result.requiresConfirmation) {
-                setConfirmationState({
-                  message: result.message || t("department.transferConfirmMessage"),
-                  employeeCurrentDepartmentId: employeeDept,
-                  employeeCurrentDepartmentName: response.data.data?.departmentName ?? "",
-                });
-              } else {
-                showSuccess(t("department.assignManagerSuccess"));
-                void queryClient.invalidateQueries({
-                  queryKey: departmentKeys.detail(departmentId),
-                });
-                void queryClient.invalidateQueries({
-                  queryKey: departmentKeys.lists(),
-                });
-                void queryClient.invalidateQueries({
-                  queryKey: employeeKeys.detail(Number(selectedEmployeeId)),
-                });
-                void queryClient.invalidateQueries({
-                  queryKey: employeeKeys.lists(),
-                });
-                const empName = employees.find((e) => e.value === String(selectedEmployeeId))?.text ?? "";
-                setAssignedEmployeeId(Number(selectedEmployeeId));
-                setAssignedEmployeeName(empName);
-                setAssignPositionOpen(true);
-              }
-            } else {
-              showError(result.message || t("department.assignManagerError"));
-            }
-          },
-          onError: () => {
-            showError(t("department.assignManagerError"));
-          },
-        },
-      );
-    } catch {
-      setFetchingEmployee(false);
-      showError(t("department.assignManagerError"));
-    }
-  }
-
-  function handleConfirmSubmit() {
-    if (!confirmationState) return;
+    const employeeId = Number(selectedEmployeeId);
 
     assignManager.mutate(
       {
         departmentId,
         data: {
-          managerEmployeeId: confirmationState.employeeCurrentDepartmentId,
-          employeeCurrentDepartmentId: confirmationState.employeeCurrentDepartmentId,
+          managerEmployeeId: employeeId,
+        },
+      },
+      {
+        onSuccess: async (result) => {
+          if (result.success) {
+            if (
+              "requiresConfirmation" in result &&
+              result.requiresConfirmation
+            ) {
+              const detailResult =
+                employeeDetailQuery.data ??
+                (await employeeDetailQuery.refetch()).data;
+              const employee = detailResult?.data ?? null;
+
+              const employeeDeptId = departments.find(
+                (dept) => dept.code === employee?.departmentCode,
+              )?.id;
+
+              if (!employeeDeptId) {
+                showError(t("department.assignManagerError"));
+                return;
+              }
+
+              setConfirmationState({
+                message:
+                  result.message || t("department.transferConfirmMessage"),
+                employeeCurrentDepartmentId: employeeDeptId,
+                employeeCurrentDepartmentName: employee?.departmentName ?? "",
+              });
+            } else {
+              showSuccess(t("department.assignManagerSuccess"));
+              const empName =
+                employees.find((e) => e.value === String(employeeId))?.text ??
+                "";
+              setAssignedEmployeeId(employeeId);
+              setAssignedEmployeeName(empName);
+              setAssignPositionOpen(true);
+            }
+          } else {
+            showError(result.message || t("department.assignManagerError"));
+          }
+        },
+        onError: () => {
+          showError(t("department.assignManagerError"));
+        },
+      },
+    );
+  }
+
+  function handleConfirmSubmit() {
+    if (!confirmationState || !selectedEmployeeId) return;
+
+    const employeeId = Number(selectedEmployeeId);
+
+    assignManager.mutate(
+      {
+        departmentId,
+        data: {
+          managerEmployeeId: employeeId,
+          employeeCurrentDepartmentId:
+            confirmationState.employeeCurrentDepartmentId,
         },
       },
       {
         onSuccess: (result) => {
           if (result.success) {
             showSuccess(t("department.assignManagerSuccess"));
-            void queryClient.invalidateQueries({
-              queryKey: departmentKeys.detail(departmentId),
-            });
-            void queryClient.invalidateQueries({
-              queryKey: departmentKeys.lists(),
-            });
-            void queryClient.invalidateQueries({
-              queryKey: employeeKeys.detail(confirmationState.employeeCurrentDepartmentId),
-            });
-            void queryClient.invalidateQueries({
-              queryKey: employeeKeys.lists(),
-            });
-            setAssignedEmployeeId(confirmationState.employeeCurrentDepartmentId);
+            setAssignedEmployeeId(employeeId);
             setAssignedEmployeeName(
-              employees.find((e) => e.value === String(confirmationState.employeeCurrentDepartmentId))?.text ?? "",
+              employees.find((e) => e.value === String(employeeId))?.text ??
+                "",
             );
             setConfirmationState(null);
             setAssignPositionOpen(true);
@@ -191,7 +171,7 @@ export function AssignManagerDialog({
     onClose();
   }
 
-  const isPending = assignManager.isPending || fetchingEmployee;
+  const isPending = assignManager.isPending || employeeDetailQuery.isFetching;
 
   if (assignPositionOpen && assignedEmployeeId) {
     return (
@@ -207,12 +187,23 @@ export function AssignManagerDialog({
   }
 
   return (
-    <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ fontWeight: 600 }}>
+    <Dialog
+      open={open}
+      onClose={handleClose}
+      maxWidth="sm"
+      fullWidth
+      aria-labelledby={titleId}
+      aria-describedby={descriptionId}
+    >
+      <DialogTitle id={titleId} sx={{ fontWeight: 600 }}>
         {t("department.assignManagerTitle")}
       </DialogTitle>
       <DialogContent>
-        <Typography variant="body2" sx={{ mb: 2, color: "text.secondary" }}>
+        <Typography
+          id={descriptionId}
+          variant="body2"
+          sx={{ mb: 2, color: "text.secondary" }}
+        >
           {t("department.assignManagerSubtitle")}
         </Typography>
 

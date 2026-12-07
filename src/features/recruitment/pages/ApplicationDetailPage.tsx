@@ -6,7 +6,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   Typography,
@@ -23,9 +22,13 @@ import {
   EmptyState,
   LoadingSkeleton,
   PageError,
+  PageHeader,
   PageLoading,
+  PageShell,
   SectionCard,
+  TableRegion,
 } from "../../../components";
+import { rowKeyboardProps } from "../../../components/tableRowKeyboard";
 import { useAuthStore } from "../../auth/store/authStore";
 import {
   ApplicationPipelineStatus,
@@ -154,9 +157,9 @@ export function ApplicationDetailPage() {
 
   if (isError || !data?.data) {
     return (
-      <Box sx={{ maxWidth: 1400 }}>
+      <PageShell width="list">
         <PageError message={error?.message ?? t("recruitment.common.loadError")} />
-      </Box>
+      </PageShell>
     );
   }
 
@@ -315,60 +318,43 @@ export function ApplicationDetailPage() {
   }
 
   return (
-    <Box sx={{ maxWidth: 1400 }}>
-      <Box
-        sx={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "flex-start",
-          gap: 2,
-          flexWrap: "wrap",
-          mb: 3,
-        }}
-      >
-        <Box>
-          <Typography variant="h4" sx={{ fontWeight: 700 }}>
-            {application.candidateName ?? t("recruitment.applications.detailsTitle")}
-          </Typography>
-          <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.5 }}>
-            {application.vacancyTitle ?? "—"}
-          </Typography>
-        </Box>
-        <Box
-          sx={{
-            display: "flex",
-            gap: 1,
-            flexWrap: "wrap",
-            marginInlineStart: "auto",
-          }}
-        >
-          <Button
-            variant="outlined"
-            onClick={() => navigate("/recruitment/applications")}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
-          >
-            {t("recruitment.common.backToList")}
-          </Button>
-          {canWithdraw && !isTerminal && (
+    <PageShell width="list">
+      <PageHeader
+        title={
+          application.candidateName ?? t("recruitment.applications.detailsTitle")
+        }
+        subtitle={application.vacancyTitle ?? "—"}
+        breadcrumbs={breadcrumbs}
+        actions={
+          <>
             <Button
               variant="outlined"
-              color="warning"
-              onClick={() => setConfirmAction("withdraw")}
+              onClick={() => navigate("/recruitment/applications")}
+              sx={{ color: "text.secondary" }}
             >
-              {t("recruitment.applications.withdraw")}
+              {t("recruitment.common.backToList")}
             </Button>
-          )}
-          {canReject && !isTerminal && (
-            <Button
-              variant="outlined"
-              color="error"
-              onClick={() => setRejectOpen(true)}
-            >
-              {t("recruitment.applications.reject")}
-            </Button>
-          )}
-        </Box>
-      </Box>
+            {canWithdraw && !isTerminal && (
+              <Button
+                variant="outlined"
+                color="warning"
+                onClick={() => setConfirmAction("withdraw")}
+              >
+                {t("recruitment.applications.withdraw")}
+              </Button>
+            )}
+            {canReject && !isTerminal && (
+              <Button
+                variant="outlined"
+                color="error"
+                onClick={() => setRejectOpen(true)}
+              >
+                {t("recruitment.applications.reject")}
+              </Button>
+            )}
+          </>
+        }
+      />
 
       <SectionCard sx={{ mb: 3 }}>
         <ApplicationPipelineStatus status={application.status} />
@@ -508,7 +494,7 @@ export function ApplicationDetailPage() {
                   variant="outlined"
                   onClick={() => setConfirmAction("return")}
                   disabled={returnScreening.isPending}
-                  sx={{ borderColor: "divider", color: "text.secondary" }}
+                  sx={{ color: "text.secondary" }}
                 >
                   {t("recruitment.applications.screeningReturn")}
                 </Button>
@@ -563,7 +549,7 @@ export function ApplicationDetailPage() {
         {!interviewsQuery.isLoading &&
           !interviewsQuery.isError &&
           interviews.length > 0 && (
-            <TableContainer sx={{ overflowX: "auto" }}>
+            <TableRegion label={t("recruitment.interviews.title")}>
               <Table sx={{ minWidth: { xs: 560, sm: 800 } }}>
                 <TableHead>
                   <TableRow>
@@ -583,6 +569,9 @@ export function ApplicationDetailPage() {
                       key={interview.id}
                       hover
                       sx={{ cursor: "pointer" }}
+                      {...rowKeyboardProps(() =>
+                        navigate(`/recruitment/interviews/${interview.id}`),
+                      )}
                       onClick={() =>
                         navigate(`/recruitment/interviews/${interview.id}`)
                       }
@@ -632,7 +621,7 @@ export function ApplicationDetailPage() {
                   ))}
                 </TableBody>
               </Table>
-            </TableContainer>
+            </TableRegion>
           )}
       </SectionCard>
 
@@ -673,7 +662,7 @@ export function ApplicationDetailPage() {
         {!offersQuery.isLoading &&
           !offersQuery.isError &&
           offers.length > 0 && (
-            <TableContainer sx={{ overflowX: "auto" }}>
+            <TableRegion label={t("recruitment.offers.title")}>
               <Table sx={{ minWidth: { xs: 560, sm: 800 } }}>
                 <TableHead>
                   <TableRow>
@@ -692,6 +681,9 @@ export function ApplicationDetailPage() {
                       key={offer.id}
                       hover
                       sx={{ cursor: "pointer" }}
+                      {...rowKeyboardProps(() =>
+                        navigate(`/recruitment/offers/${offer.id}`),
+                      )}
                       onClick={() => navigate(`/recruitment/offers/${offer.id}`)}
                     >
                       <TableCell>
@@ -730,7 +722,7 @@ export function ApplicationDetailPage() {
                   ))}
                 </TableBody>
               </Table>
-            </TableContainer>
+            </TableRegion>
           )}
       </SectionCard>
 
@@ -864,6 +856,6 @@ export function ApplicationDetailPage() {
       />
 
       <Divider sx={{ display: "none" }} />
-    </Box>
+    </PageShell>
   );
 }

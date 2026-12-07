@@ -5,11 +5,9 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TablePagination,
   TableRow,
-  TextField,
   Tooltip,
   Typography,
 } from "@mui/material";
@@ -20,9 +18,13 @@ import { hasPermission, permissions } from "../../../app/authorization";
 import { useTranslation } from "../../../app/i18n";
 import {
   EmptyState,
+  FilterBar,
   LoadingSkeleton,
   PageError,
+  SearchField,
+  TableRegion,
 } from "../../../components";
+import { rowKeyboardProps } from "../../../components/tableRowKeyboard";
 import { useAuthStore } from "../../auth/store/authStore";
 import { RecruitmentPageAccess, RecruitmentStatusBadge } from "../components";
 import { useCandidates } from "../hooks/useCandidates";
@@ -71,7 +73,7 @@ export function CandidateListPage() {
             <Button
               variant="outlined"
               onClick={() => navigate("/recruitment/candidates/deleted")}
-              sx={{ borderColor: "divider", color: "text.secondary" }}
+              sx={{ color: "text.secondary" }}
             >
               {t("recruitment.common.deleted")}
             </Button>
@@ -92,23 +94,16 @@ export function CandidateListPage() {
         </>
       }
     >
-      <Box sx={{ p: 2.5, borderBottom: 1, borderColor: "divider" }}>
-        <TextField
-          size="small"
+      <FilterBar>
+        <SearchField
           placeholder={t("recruitment.common.searchPlaceholder")}
           value={searchText}
-          onChange={(event) => {
-            setSearchText(event.target.value);
+          onChange={(value) => {
+            setSearchText(value);
             setPage(0);
           }}
-          sx={{
-            minWidth: { xs: "100%", sm: 320 },
-            "& .MuiOutlinedInput-root": {
-              backgroundColor: "background.default",
-            },
-          }}
         />
-      </Box>
+      </FilterBar>
 
       {isLoading && <LoadingSkeleton rows={5} columns={7} />}
 
@@ -137,7 +132,7 @@ export function CandidateListPage() {
 
       {!isLoading && !isError && candidates.length > 0 && (
         <>
-          <TableContainer sx={{ overflowX: "auto" }}>
+          <TableRegion label={t("recruitment.candidates.title")}>
             <Table sx={{ minWidth: { xs: 700, sm: 1000 } }}>
               <TableHead>
                 <TableRow>
@@ -160,6 +155,9 @@ export function CandidateListPage() {
                     key={candidate.id}
                     hover
                     sx={{ cursor: "pointer" }}
+                    {...rowKeyboardProps(() =>
+                      navigate(`/recruitment/candidates/${candidate.id}`),
+                    )}
                     onClick={() =>
                       navigate(`/recruitment/candidates/${candidate.id}`)
                     }
@@ -216,7 +214,7 @@ export function CandidateListPage() {
                 ))}
               </TableBody>
             </Table>
-          </TableContainer>
+          </TableRegion>
 
           <TablePagination
             component="div"

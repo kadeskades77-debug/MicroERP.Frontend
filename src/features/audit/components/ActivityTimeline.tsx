@@ -1,17 +1,5 @@
 import { useState } from "react";
 
-import Add from "@mui/icons-material/Add";
-import CheckCircle from "@mui/icons-material/CheckCircle";
-import Close from "@mui/icons-material/Close";
-import Cancel from "@mui/icons-material/Cancel";
-import Delete from "@mui/icons-material/Delete";
-import Description from "@mui/icons-material/Description";
-import Edit from "@mui/icons-material/Edit";
-import EventAvailable from "@mui/icons-material/EventAvailable";
-import Lock from "@mui/icons-material/Lock";
-import Payments from "@mui/icons-material/Payments";
-import Person from "@mui/icons-material/Person";
-import Undo from "@mui/icons-material/Undo";
 import {
   Box,
   Button,
@@ -19,106 +7,13 @@ import {
   Typography,
 } from "@mui/material";
 
-import { useTranslation } from "../../../app/i18n";
-import { EmptyState, PageError, SectionCard } from "../../../components";
+import { formatDate, formatTime, useTranslation } from "../../../app/i18n";
+import { AccessDenied, EmptyState, PageError, SectionCard } from "../../../components";
 import { useEmployeeActivity } from "../hooks/useEmployeeActivity";
+import { getEventDisplay } from "../utils/getEventDisplay";
 import type { AuditLogDto } from "../types/audit.types";
 
 const PAGE_SIZE = 20;
-
-interface EventDisplay {
-  icon: React.ReactNode;
-  color: string;
-  title: string;
-}
-
-function getEventDisplay(
-  action: string,
-  entityName: string,
-  t: (key: string) => string,
-): EventDisplay {
-  const a = action.toLowerCase();
-  const e = entityName.toLowerCase();
-
-  if (a === "create" && e === "employee") {
-    return { icon: <Person fontSize="small" />, color: "primary.main", title: t("activity.event.employeeCreated") };
-  }
-  if (a === "update" && e === "employee") {
-    return { icon: <Edit fontSize="small" />, color: "primary.main", title: t("activity.event.employeeUpdated") };
-  }
-  if (a === "delete" && e === "employee") {
-    return { icon: <Delete fontSize="small" />, color: "error.main", title: t("activity.event.employeeDeleted") };
-  }
-  if (a === "restore" && e === "employee") {
-    return { icon: <Undo fontSize="small" />, color: "success.main", title: t("activity.event.employeeRestored") };
-  }
-  if (a === "create" && e === "employeesalarycomponent") {
-    return { icon: <Payments fontSize="small" />, color: "success.main", title: t("activity.event.salaryCreated") };
-  }
-  if (a === "update" && e === "employeesalarycomponent") {
-    return { icon: <Payments fontSize="small" />, color: "primary.main", title: t("activity.event.salaryUpdated") };
-  }
-  if (a === "create" && e === "employeeleave") {
-    return { icon: <EventAvailable fontSize="small" />, color: "info.main", title: t("activity.event.leaveRequested") };
-  }
-  if (a === "approve" && e === "employeeleave") {
-    return { icon: <CheckCircle fontSize="small" />, color: "success.main", title: t("activity.event.leaveApproved") };
-  }
-  if (a === "reject" && e === "employeeleave") {
-    return { icon: <Close fontSize="small" />, color: "error.main", title: t("activity.event.leaveRejected") };
-  }
-  if (a === "cancel" && e === "employeeleave") {
-    return { icon: <Cancel fontSize="small" />, color: "warning.main", title: t("activity.event.leaveCancelled") };
-  }
-  if (a === "create" && e === "employeedocument") {
-    return { icon: <Description fontSize="small" />, color: "success.main", title: t("activity.event.documentAdded") };
-  }
-  if (a === "delete" && e === "employeedocument") {
-    return { icon: <Delete fontSize="small" />, color: "error.main", title: t("activity.event.documentRemoved") };
-  }
-  if (a === "update" && e === "employeeevaluation") {
-    return { icon: <Edit fontSize="small" />, color: "primary.main", title: t("activity.event.evaluationUpdated") };
-  }
-  if (a === "create" && e === "employeeloan") {
-    return { icon: <Payments fontSize="small" />, color: "info.main", title: t("activity.event.loanCreated") };
-  }
-  if (a === "update" && e === "employeeloan") {
-    return { icon: <Payments fontSize="small" />, color: "primary.main", title: t("activity.event.loanUpdated") };
-  }
-  if (a === "delete" && e === "employeeloan") {
-    return { icon: <Delete fontSize="small" />, color: "error.main", title: t("activity.event.loanDeleted") };
-  }
-  if (a === "resetpassword" && e === "applicationuser") {
-    return { icon: <Lock fontSize="small" />, color: "warning.main", title: t("activity.event.passwordReset") };
-  }
-  if (a === "update" && e === "employeeovertime") {
-    return { icon: <Edit fontSize="small" />, color: "primary.main", title: t("activity.event.overtimeUpdated") };
-  }
-  if (a === "update" && e === "leaveattachment") {
-    return { icon: <Description fontSize="small" />, color: "primary.main", title: t("activity.event.attachmentUpdated") };
-  }
-
-  if (a === "create") {
-    return { icon: <Add fontSize="small" />, color: "success.main", title: t("activity.event.created") };
-  }
-  if (a === "update") {
-    return { icon: <Edit fontSize="small" />, color: "primary.main", title: t("activity.event.updated") };
-  }
-  if (a === "delete") {
-    return { icon: <Delete fontSize="small" />, color: "error.main", title: t("activity.event.deleted") };
-  }
-  if (a === "approve") {
-    return { icon: <CheckCircle fontSize="small" />, color: "success.main", title: t("activity.event.approved") };
-  }
-  if (a === "reject") {
-    return { icon: <Close fontSize="small" />, color: "error.main", title: t("activity.event.rejected") };
-  }
-  if (a === "cancel") {
-    return { icon: <Cancel fontSize="small" />, color: "warning.main", title: t("activity.event.cancelled") };
-  }
-
-  return { icon: <Edit fontSize="small" />, color: "text.secondary", title: `${action} ${entityName}` };
-}
 
 function groupByDate(items: AuditLogDto[]): Map<string, AuditLogDto[]> {
   const groups = new Map<string, AuditLogDto[]>();
@@ -148,16 +43,11 @@ function groupByDate(items: AuditLogDto[]): Map<string, AuditLogDto[]> {
   return groups;
 }
 
-function formatTime(dateStr: string): string {
-  const date = new Date(dateStr);
-  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-}
-
 function formatDateLabel(key: string, t: (key: string) => string): string {
   if (key === "today") return t("activity.today");
   if (key === "yesterday") return t("activity.yesterday");
   const date = new Date(key);
-  return date.toLocaleDateString([], {
+  return formatDate(date, {
     year: "numeric",
     month: "long",
     day: "numeric",
@@ -165,8 +55,10 @@ function formatDateLabel(key: string, t: (key: string) => string): string {
 }
 
 function TimelineSkeleton() {
+  const { t } = useTranslation();
+
   return (
-    <Box sx={{ py: 1 }}>
+    <Box role="status" aria-label={t("common.loading")} sx={{ py: 1 }}>
       {Array.from({ length: 5 }).map((_, i) => (
         <Box
           key={i}
@@ -227,10 +119,7 @@ export function ActivityTimeline({ employeeId, canViewAudit }: Props) {
   if (!canViewAudit) {
     return (
       <SectionCard title={t("activity.title")}>
-        <EmptyState
-          title={t("activity.noPermission")}
-          description={t("activity.noPermissionDescription")}
-        />
+        <AccessDenied />
       </SectionCard>
     );
   }
@@ -332,7 +221,7 @@ function ActivityContent({
                 position: "absolute",
                 top: 0,
                 bottom: 0,
-                left: 17,
+                insetInlineStart: 17,
                 width: 2,
                 bgcolor: "divider",
               },
@@ -405,7 +294,7 @@ function ActivityContent({
                         mt: 0.25,
                       }}
                     >
-                      {formatTime(event.createdOn)}
+                      {formatTime(event.createdOn, { hour: "2-digit", minute: "2-digit" })}
                     </Typography>
                   </Box>
                 </Box>

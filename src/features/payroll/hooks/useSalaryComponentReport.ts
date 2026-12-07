@@ -4,10 +4,10 @@ import { getSalaryComponentReport } from "../api/payrollApi";
 import { payrollKeys } from "../query-keys";
 import type { SalaryComponentReportFilterDto } from "../types/payroll.types";
 
-export function useSalaryComponentReport(filter: SalaryComponentReportFilterDto) {
+export function useSalaryComponentReport(filter: SalaryComponentReportFilterDto, enabled = true) {
   return useQuery({
     queryKey: payrollKeys.salaryComponentsReport(filter),
     queryFn: () => getSalaryComponentReport(filter),
-    enabled: filter.payrollPeriodId > 0,
+    enabled: enabled && filter.payrollPeriodId > 0,
   });
 }

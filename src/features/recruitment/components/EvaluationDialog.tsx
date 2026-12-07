@@ -1,6 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
-  Alert,
   Box,
   Button,
   CircularProgress,
@@ -21,6 +20,7 @@ import { useForm, useWatch } from "react-hook-form";
 
 import { useTranslation } from "../../../app/i18n";
 import { useSnackbar } from "../../../app/providers/SnackbarContext";
+import { FormError } from "../../../components";
 import { RECOMMENDATION_OPTIONS } from "../constants/recruitmentConstants";
 import { useCreateEvaluation, useUpdateEvaluation } from "../hooks/useEvaluations";
 import {
@@ -153,11 +153,7 @@ export function EvaluationDialog({
       </DialogTitle>
       <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate>
         <DialogContent>
-          {serverError && (
-            <Alert severity="error" sx={{ mb: 2, borderRadius: 2 }}>
-              {serverError}
-            </Alert>
-          )}
+          {serverError && <FormError message={serverError} />}
           <Grid container spacing={2}>
             <Grid size={{ xs: 12, sm: 6 }}>
               <FormControl fullWidth error={!!errors.overallRating}>

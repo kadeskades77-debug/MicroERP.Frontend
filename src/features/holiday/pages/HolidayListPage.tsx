@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import {
   Box,
@@ -12,7 +12,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TablePagination,
   TableRow,
@@ -25,10 +24,14 @@ import { hasPermission, permissions } from "../../../app/authorization";
 import { useTranslation } from "../../../app/i18n";
 import {
   EmptyState,
+  FilterBar,
   LoadingSkeleton,
   PageError,
   PageHeader,
+  PageShell,
+  TableRegion,
 } from "../../../components";
+import { rowKeyboardProps } from "../../../components/tableRowKeyboard";
 import { useAuthStore } from "../../auth/store/authStore";
 import { useHolidays } from "../hooks/useHolidays";
 import { HolidayType } from "../types/holiday.types";
@@ -43,6 +46,7 @@ export function HolidayListPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { currentUser } = useAuthStore();
+  const tableTitleId = useId();
 
   const canCreate = hasPermission(
     currentUser?.permissions,
@@ -86,7 +90,7 @@ export function HolidayListPage() {
 
   if (isLoading) {
     return (
-      <Box sx={{ maxWidth: 1400 }}>
+      <PageShell width="list">
         <PageHeader
           title={t("holiday.title")}
           subtitle={t("holiday.subtitle")}
@@ -96,13 +100,14 @@ export function HolidayListPage() {
           ]}
         />
         <LoadingSkeleton rows={5} columns={6} />
-      </Box>
+      </PageShell>
     );
   }
 
   return (
-    <Box sx={{ maxWidth: 1400 }}>
+    <PageShell width="list">
       <PageHeader
+        titleId={tableTitleId}
         title={t("holiday.title")}
         subtitle={t("holiday.subtitle")}
         breadcrumbs={[
@@ -114,7 +119,7 @@ export function HolidayListPage() {
             <Button
               variant="outlined"
               onClick={() => navigate("/holidays/calendar")}
-              sx={{ borderColor: "divider", color: "text.secondary" }}
+              sx={{ color: "text.secondary" }}
             >
               {t("holiday.calendarView")}
             </Button>
@@ -138,16 +143,7 @@ export function HolidayListPage() {
           borderRadius: 3,
         }}
       >
-        <Box
-          sx={{
-            display: "flex",
-            gap: 1.5,
-            p: 2.5,
-            borderBottom: 1,
-            borderColor: "divider",
-            flexWrap: "wrap",
-          }}
-        >
+        <FilterBar>
           <FormControl size="small" sx={{ minWidth: 120 }}>
             <InputLabel>{t("holiday.filterYear")}</InputLabel>
             <Select
@@ -204,7 +200,7 @@ export function HolidayListPage() {
               <MenuItem value="false">{t("holiday.no")}</MenuItem>
             </Select>
           </FormControl>
-        </Box>
+        </FilterBar>
 
         {isError && (
           <Box sx={{ p: 3 }}>
@@ -231,7 +227,7 @@ export function HolidayListPage() {
 
         {!isLoading && !isError && holidays.length > 0 && (
           <>
-            <TableContainer sx={{ overflowX: "auto" }}>
+            <TableRegion labelId={tableTitleId}>
               <Table sx={{ minWidth: { xs: 600, sm: 750 } }}>
                 <TableHead>
                   <TableRow>
@@ -254,6 +250,7 @@ export function HolidayListPage() {
                         cursor: "pointer",
                         "&:hover": { backgroundColor: "action.hover" },
                       }}
+                      {...rowKeyboardProps(() => navigate(`/holidays/${holiday.id}`))}
                       onClick={() => navigate(`/holidays/${holiday.id}`)}
                     >
                       <TableCell>
@@ -296,6 +293,7 @@ export function HolidayListPage() {
                         <Tooltip title={t("holiday.viewDetails")}>
                           <Button
                             size="small"
+                            aria-label={t("holiday.viewDetails")}
                             onClick={() => navigate(`/holidays/${holiday.id}`)}
                             sx={{ color: "text.secondary", minWidth: 0, px: 1 }}
                           >
@@ -307,7 +305,7 @@ export function HolidayListPage() {
                   ))}
                 </TableBody>
               </Table>
-            </TableContainer>
+            </TableRegion>
             <TablePagination
               component="div"
               count={totalCount}
@@ -316,10 +314,11 @@ export function HolidayListPage() {
               rowsPerPage={rowsPerPage}
               onRowsPerPageChange={handleChangeRowsPerPage}
               rowsPerPageOptions={[10, 20, 50]}
+              sx={{ borderTop: 1, borderColor: "divider" }}
             />
           </>
         )}
       </Card>
-    </Box>
+    </PageShell>
   );
 }

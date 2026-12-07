@@ -1,0 +1,119 @@
+{
+  "group": "g6-leave-specialleave",
+  "keys": {
+    "leave.subtitle": { "en": "View and manage your leave requests", "ar": "عرض وإدارة طلبات إجازتك" },
+    "leave.createRequest": { "en": "Create Leave Request", "ar": "إنشاء طلب إجازة" },
+    "leave.createTitle": { "en": "Create Leave Request", "ar": "إنشاء طلب إجازة" },
+    "leave.createSubtitle": { "en": "Submit a new leave request for approval", "ar": "قدّم طلب إجازة جديد للحصول على الموافقة" },
+    "leave.createSuccess": { "en": "Leave request created successfully.", "ar": "تم إنشاء طلب الإجازة بنجاح." },
+    "leave.createError": { "en": "Failed to create the leave request.", "ar": "فشل إنشاء طلب الإجازة." },
+    "leave.editTitle": { "en": "Edit Leave Request", "ar": "تعديل طلب إجازة" },
+    "leave.editSubtitle": { "en": "Update the leave request details", "ar": "تحديث تفاصيل طلب الإجازة" },
+    "leave.updateSuccess": { "en": "Leave request updated successfully.", "ar": "تم تحديث طلب الإجازة بنجاح." },
+    "leave.updateError": { "en": "Failed to update the leave request.", "ar": "فشل تحديث طلب الإجازة." },
+    "leave.detailTitle": { "en": "Leave Request Details", "ar": "تفاصيل طلب الإجازة" },
+    "leave.requestDetails": { "en": "Request Details", "ar": "تفاصيل الطلب" },
+    "leave.cannotEdit": { "en": "Only pending leave requests can be edited.", "ar": "يمكن تعديل طلبات الإجازة قيد الانتظار فقط." },
+    "leave.employeeNotFound": { "en": "No employee record is linked to your account. Contact your administrator.", "ar": "لا يوجد سجل موظف مرتبط بحسابك. يرجى التواصل مع المسؤول." },
+    "leave.noLeaves": { "en": "No leave requests found", "ar": "لا توجد طلبات إجازة" },
+    "leave.noLeavesDescription": { "en": "Your leave requests will appear here once submitted.", "ar": "ستظهر طلبات إجازتك هنا بعد إرسالها." },
+    "leave.viewDetails": { "en": "View Details", "ar": "عرض التفاصيل" },
+    "leave.balanceBeforeApproval": { "en": "Balance Before Approval", "ar": "الرصيد قبل الموافقة" },
+    "leave.noBalance": { "en": "No leave balance found", "ar": "لا يوجد رصيد إجازات" },
+    "leave.workflowInfo": { "en": "Workflow Details", "ar": "تفاصيل سير العمل" },
+    "leave.approvedBy": { "en": "Approved By", "ar": "المعتمد بواسطة" },
+    "leave.approvedOn": { "en": "Approved On", "ar": "تاريخ الاعتماد" },
+    "leave.rejectedBy": { "en": "Rejected By", "ar": "المرفوض بواسطة" },
+    "leave.rejectedOn": { "en": "Rejected On", "ar": "تاريخ الرفض" },
+    "leave.rejectionReason": { "en": "Rejection Reason", "ar": "سبب الرفض" },
+    "leave.rejectionReasonRequired": { "en": "Rejection reason is required.", "ar": "سبب الرفض مطلوب." },
+    "leave.rejectTitle": { "en": "Reject Leave Request", "ar": "رفض طلب إجازة" },
+    "leave.rejectSuccess": { "en": "Leave request rejected successfully.", "ar": "تم رفض طلب الإجازة بنجاح." },
+    "leave.rejectError": { "en": "Failed to reject the leave request.", "ar": "فشل رفض طلب الإجازة." },
+    "leave.approveSuccess": { "en": "Leave request approved successfully.", "ar": "تم اعتماد طلب الإجازة بنجاح." },
+    "leave.approveError": { "en": "Failed to approve the leave request.", "ar": "فشل اعتماد طلب الإجازة." },
+    "leave.cancelTitle": { "en": "Cancel Leave Request", "ar": "إلغاء طلب إجازة" },
+    "leave.cancelConfirm": { "en": "Are you sure you want to cancel this leave request?", "ar": "هل أنت متأكد من إلغاء طلب الإجازة هذا؟" },
+    "leave.cancelSuccess": { "en": "Leave request cancelled successfully.", "ar": "تم إلغاء طلب الإجازة بنجاح." },
+    "leave.cancelError": { "en": "Failed to cancel the leave request.", "ar": "فشل إلغاء طلب الإجازة." },
+    "leave.dateRangeInvalid": { "en": "End date must be on or after the start date.", "ar": "يجب أن يكون تاريخ الانتهاء بعد تاريخ البدء أو مساويًا له." },
+    "leave.attachmentDeleted": { "en": "Attachment deleted successfully.", "ar": "تم حذف المرفق بنجاح." },
+    "leave.attachmentUploadSuccess": { "en": "Attachment uploaded successfully.", "ar": "تم رفع المرفق بنجاح." },
+    "specialLeave.title": { "en": "Special Leave Requests", "ar": "طلبات الإجازات الخاصة" },
+    "specialLeave.subtitle": { "en": "View and manage special leave requests", "ar": "عرض وإدارة طلبات الإجازات الخاصة" },
+    "specialLeave.create": { "en": "Create Special Leave Request", "ar": "إنشاء طلب إجازة خاصة" },
+    "specialLeave.createTitle": { "en": "Create Special Leave Request", "ar": "إنشاء طلب إجازة خاصة" },
+    "specialLeave.createSubtitle": { "en": "Submit a special leave request for an employee", "ar": "قدّم طلب إجازة خاصة لموظف" },
+    "specialLeave.createSuccess": { "en": "Special leave request created successfully.", "ar": "تم إنشاء طلب الإجازة الخاصة بنجاح." },
+    "specialLeave.createError": { "en": "Failed to create the special leave request.", "ar": "فشل إنشاء طلب الإجازة الخاصة." },
+    "specialLeave.detailTitle": { "en": "Special Leave Request Details", "ar": "تفاصيل طلب الإجازة الخاصة" },
+    "specialLeave.details": { "en": "Request Details", "ar": "تفاصيل الطلب" },
+    "specialLeave.employee": { "en": "Employee", "ar": "الموظف" },
+    "specialLeave.type": { "en": "Leave Type", "ar": "نوع الإجازة" },
+    "specialLeave.startDate": { "en": "Start Date", "ar": "تاريخ البدء" },
+    "specialLeave.endDate": { "en": "End Date", "ar": "تاريخ الانتهاء" },
+    "specialLeave.totalDays": { "en": "Total Days", "ar": "إجمالي الأيام" },
+    "specialLeave.status": { "en": "Status", "ar": "الحالة" },
+    "specialLeave.reason": { "en": "Reason", "ar": "السبب" },
+    "specialLeave.noLeaves": { "en": "No special leave requests found", "ar": "لا توجد طلبات إجازات خاصة" },
+    "specialLeave.noLeavesDescription": { "en": "Special leave requests will appear here once created.", "ar": "ستظهر طلبات الإجازات الخاصة هنا عند إنشائها." },
+    "specialLeave.loadError": { "en": "Failed to load special leave data.", "ar": "فشل تحميل بيانات الإجازات الخاصة." },
+    "specialLeave.backendNote": { "en": "The end date and total days are calculated automatically by the system.", "ar": "يتم حساب تاريخ الانتهاء وإجمالي الأيام تلقائيًا من قبل النظام." },
+    "specialLeave.cancelLeave": { "en": "Cancel Leave", "ar": "إلغاء الإجازة" },
+    "specialLeave.cancelTitle": { "en": "Cancel Special Leave Request", "ar": "إلغاء طلب إجازة خاصة" },
+    "specialLeave.cancelConfirm": { "en": "Are you sure you want to cancel this special leave request?", "ar": "هل أنت متأكد من إلغاء طلب الإجازة الخاصة هذا؟" },
+    "specialLeave.cancelSuccess": { "en": "Special leave request cancelled successfully.", "ar": "تم إلغاء طلب الإجازة الخاصة بنجاح." },
+    "specialLeave.cancelError": { "en": "Failed to cancel the special leave request.", "ar": "فشل إلغاء طلب الإجازة الخاصة." },
+    "specialLeave.approvalInfo": { "en": "Approval Details", "ar": "تفاصيل الموافقة" },
+    "specialLeave.approvedBy": { "en": "Approved By", "ar": "المعتمد بواسطة" },
+    "specialLeave.approvedOn": { "en": "Approved On", "ar": "تاريخ الاعتماد" },
+    "specialLeave.rejectedBy": { "en": "Rejected By", "ar": "المرفوض بواسطة" },
+    "specialLeave.rejectedOn": { "en": "Rejected On", "ar": "تاريخ الرفض" },
+    "specialLeave.rejectionReason": { "en": "Rejection Reason", "ar": "سبب الرفض" },
+    "specialLeave.attachmentUploadSuccess": { "en": "Attachment uploaded successfully.", "ar": "تم رفع المرفق بنجاح." }
+  },
+  "reuse": [
+    {
+      "usedKey": "leave.actions",
+      "existingKey": "common.actions",
+      "files": ["src/components/LeaveAttachmentsSection.tsx"],
+      "action": "needs-coordinator"
+    },
+    {
+      "usedKey": "leave.approve",
+      "existingKey": "common.approve",
+      "files": ["src/features/leave/pages/LeaveDetailPage.tsx", "src/features/leave/pages/LeaveListPage.tsx"],
+      "action": "needs-coordinator"
+    },
+    {
+      "usedKey": "leave.reject",
+      "existingKey": "common.reject",
+      "files": ["src/features/leave/components/RejectLeaveDialog.tsx", "src/features/leave/pages/LeaveDetailPage.tsx"],
+      "action": "needs-coordinator"
+    },
+    {
+      "usedKey": "leave.cancel",
+      "existingKey": "common.cancel",
+      "files": ["src/features/leave/pages/LeaveDetailPage.tsx"],
+      "action": "needs-coordinator"
+    }
+  ],
+  "componentFixes": [
+    {
+      "file": "src/components/LeaveAttachmentsSection.tsx",
+      "line": 31,
+      "description": "getFileCategory() returns hardcoded English literals (\"Image\", \"PDF\", \"Document\", \"Text\", \"File\") rendered in the Category table cell at line 302, bypassing i18n. Coordinator may add category keys (e.g. under leaveDocuments.*) and map through t(). (Same issue already noted by g3 as a shared-file concern.)"
+    },
+    {
+      "file": "src/components/LeaveAttachmentsSection.tsx",
+      "line": 341,
+      "description": "Attachment-row delete tooltip/aria uses t(\"employee.delete\") (\"Delete Employee\"), which is the wrong entity; repoint to t(\"leaveDocuments.deleteAttachment\") (authored by g3) for the attachment delete action."
+    },
+    {
+      "file": "src/features/leave/pages/LeaveListPage.tsx",
+      "line": 268,
+      "description": "StatusBadge label={leave.status} renders the untranslated backend status string; LEAVE_STATUS_KEYS in src/features/leave/constants/leaveConstants.ts already maps statusId -> leave.statusPending/statusApproved/statusRejected/statusCancelled, so the badge could use t(LEAVE_STATUS_KEYS[leave.statusId]). Same pattern occurs in LeaveDetailPage.tsx:274, SpecialLeaveListPage.tsx:197, and SpecialLeaveDetailPage.tsx:149."
+    }
+  ],
+  "notes": "Scope: all 74 keys flagged in scripts/i18n-audit-report.json missingEn (== missingAr) for leave.* (42) and specialLeave.* (32); 70 authored here + 4 marked reuse because their intended EN+AR values are exact duplicates of existing common.* entries (actions=\"Actions\"/\"إجراءات\", approve=\"Approve\"/\"اعتماد\", reject=\"Reject\"/\"رفض\", cancel=\"Cancel\"/\"إلغاء\"; call sites listed per audit). 0 keys skipped as already-existing: the partial leave.* namespace in translations.ts (lines 1359-1397 EN / 4541-4578 AR) contains none of the 74 scope keys (it holds title/filters/status*/type*/leaveType/startDate/endDate/reason/employee/year/totalDays/usedDays/remainingDays/loadError/myBalance*/annual/sick/emergency/unpaid days - all still present and untouched), and the specialLeave.* (non-Reports) namespace does not exist yet, so these are its first keys (leaf-only, no sub-objects). No interpolation placeholders appear in any scope key (leaveSchemas.ts passes only static messages plus existing common.stringMax {max}; no t(key, {params}) dynamic template-literal calls found for leave.*/specialLeave.* anywhere in src/). leave.dateRangeInvalid reuses the exact wording already authored for holiday.dateRangeInvalid in g1 for consistency. Terminology anchors from translations.ts: طلبات الإجازة (leave.title/navigation.leaveRequests), نوع الإجازة (leave.leaveType/leavePolicy.leaveType), تاريخ البدء/تاريخ الانتهاء (leave.startDate/endDate), إجمالي الأيام (leave.totalDays), الحالة + معتمدة/مرفوضة/ملغاة/قيد الانتظار (leave.status*), الرصيد (leaveBalance.*), اعتماد/رفض as verbs (common.approve/reject); special leave noun follows navigation.specialLeave \"إجازة خاصة\" and specialLeaveReports.* patterns. Ambiguities resolved conservatively: (1) specialLeave.backendNote has no endDate/totalDays inputs on CreateSpecialLeavePage (schema collects only employee/type/startDate/reason), so the note is authored as an explanation that the system auto-calculates end date and total days - please verify against backend behavior; (2) leave.cannotEdit is shown when the request is no longer pending (permission branch uses common.accessDenied), so it is authored as \"Only pending leave requests can be edited.\"; (3) leave.workflowInfo (includes rejection rows) vs specialLeave.approvalInfo were given distinct headings (\"Workflow Details\"/\"تفاصيل سير العمل\" vs \"Approval Details\"/\"تفاصيل الموافقة\") to avoid identical section titles; (4) specialLeave.type authored as \"Leave Type\"/\"نوع الإجازة\" (not bare \"Type\") to match leave.leaveType/leavePolicy.leaveType and the options rendered (bereavement/marriage reuse leave.typeBereavement*/typeMarriage which already exist); (5) leave.subtitle uses second-person wording because LeaveListPage only shows the current employee's own requests (useEmployeeLeaves), while specialLeave.subtitle is third-person (HR/admin view of all requests); (6) leave.noBalance reuses the existing phrase \"No leave balance found\"/\"لا يوجد رصيد إجازات\" (cf. leave.myBalanceEmpty) since it renders the same concept in the pre-approval balance strip. EmployeeLeaveSection.tsx was checked as requested: it uses only employee.leave.* keys (G2 scope), not leave.noLeaves/leave.subtitle, so no action needed there. Note for coordinator: SpecialLeaveListPage/SpecialLeaveDetailPage also use leave.viewDetails (authored above under leave.*) rather than a specialLeave-scoped copy - intentional, matching how the app shares common.action labels across features."
+}

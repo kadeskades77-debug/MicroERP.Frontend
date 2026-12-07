@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
 import {
   Box,
@@ -18,20 +18,25 @@ import { useNavigate } from "react-router-dom";
 import { hasPermission, permissions } from "../../../app/authorization";
 import { useTranslation } from "../../../app/i18n";
 import { useSnackbar } from "../../../app/providers/SnackbarContext";
-import { PageHeader, SectionCard } from "../../../components";
+import { AccessDenied, PageHeader, PageShell, SectionCard } from "../../../components";
 import { useAuthStore } from "../../auth/store/authStore";
+import { getApiErrorMessage } from "../../../services/api/apiError";
 import { useCreateWorkSchedule } from "../hooks/useCreateWorkSchedule";
 import {
   createWorkScheduleSchema,
   type CreateWorkScheduleFormData,
 } from "../schemas/workScheduleSchemas";
 
+const toTimeOnly = <T extends string | undefined>(value: T): T =>
+  typeof value === "string" && /^\d{2}:\d{2}$/.test(value)
+    ? (`${value}:00` as T)
+    : value;
+
 export function CreateWorkSchedulePage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { showError, showSuccess } = useSnackbar();
   const { currentUser } = useAuthStore();
-  const [secondShiftEnabled, setSecondShiftEnabled] = useState(false);
 
   const canCreate = hasPermission(
     currentUser?.permissions,
@@ -66,7 +71,7 @@ export function CreateWorkSchedulePage() {
 
   if (!canCreate) {
     return (
-      <Box sx={{ maxWidth: 800 }}>
+      <PageShell width="narrow">
         <PageHeader
           title={t("workSchedule.createTitle")}
           breadcrumbs={[
@@ -75,12 +80,8 @@ export function CreateWorkSchedulePage() {
             { label: t("workSchedule.createTitle") },
           ]}
         />
-        <SectionCard sx={{ p: 4, textAlign: "center" }}>
-          <Typography variant="body1" color="text.secondary">
-            {t("common.accessDenied")}
-          </Typography>
-        </SectionCard>
-      </Box>
+        <SectionCard><AccessDenied /></SectionCard>
+      </PageShell>
     );
   }
 
@@ -88,12 +89,14 @@ export function CreateWorkSchedulePage() {
     createMutation.mutate(
       {
         name: data.name,
-        firstShiftStart: data.firstShiftStart,
-        firstShiftEnd: data.firstShiftEnd,
-        secondShiftStart: secondShiftEnabled
-          ? data.secondShiftStart
+        firstShiftStart: toTimeOnly(data.firstShiftStart),
+        firstShiftEnd: toTimeOnly(data.firstShiftEnd),
+        secondShiftStart: data.secondShiftEnabled
+          ? toTimeOnly(data.secondShiftStart)
           : undefined,
-        secondShiftEnd: secondShiftEnabled ? data.secondShiftEnd : undefined,
+        secondShiftEnd: data.secondShiftEnabled
+          ? toTimeOnly(data.secondShiftEnd)
+          : undefined,
         lateGraceMinutes: data.lateGraceMinutes,
         earlyLeaveGraceMinutes: data.earlyLeaveGraceMinutes,
         minimumWorkMinutes: data.minimumWorkMinutes,
@@ -108,15 +111,17 @@ export function CreateWorkSchedulePage() {
             showError(result.message || t("workSchedule.createError"));
           }
         },
-        onError: () => {
-          showError(t("workSchedule.createError"));
+        onError: (mutationError) => {
+          showError(
+            getApiErrorMessage(mutationError, t("workSchedule.createError")),
+          );
         },
       },
     );
   }
 
   return (
-    <Box sx={{ maxWidth: 800 }}>
+    <PageShell width="narrow">
       <PageHeader
         title={t("workSchedule.createTitle")}
         subtitle={t("workSchedule.createSubtitle")}
@@ -217,58 +222,66 @@ export function CreateWorkSchedulePage() {
             {t("workSchedule.secondShiftOptional")}
           </Typography>
 
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={secondShiftEnabled}
-                onChange={(e) => setSecondShiftEnabled(e.target.checked)}
-              />
-            }
-            label={t("workSchedule.enableSecondShift")}
-            sx={{ mb: 2 }}
-          />
+          <Controller
+            name="secondShiftEnabled"
+            control={control}
+            render={({ field }) => (
+              <>
+                <FormControlLabel
+                  control={
+                    <Checkbox
+                      checked={field.value ?? false}
+                      onChange={(e) => field.onChange(e.target.checked)}
+                    />
+                  }
+                  label={t("workSchedule.enableSecondShift")}
+                  sx={{ mb: 2 }}
+                />
 
-          {secondShiftEnabled && (
-            <>
-              <Divider sx={{ mb: 2.5 }} />
-              <Grid container spacing={2.5}>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <Controller
-                    name="secondShiftStart"
-                    control={control}
-                    render={({ field }) => (
-                      <TextField
-                        {...field}
-                        label={t("workSchedule.startTime")}
-                        type="time"
-                        fullWidth
-                        slotProps={{ inputLabel: { shrink: true } }}
-                        error={!!errors.secondShiftStart}
-                        helperText={errors.secondShiftStart?.message}
-                      />
-                    )}
-                  />
-                </Grid>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <Controller
-                    name="secondShiftEnd"
-                    control={control}
-                    render={({ field }) => (
-                      <TextField
-                        {...field}
-                        label={t("workSchedule.endTime")}
-                        type="time"
-                        fullWidth
-                        slotProps={{ inputLabel: { shrink: true } }}
-                        error={!!errors.secondShiftEnd}
-                        helperText={errors.secondShiftEnd?.message}
-                      />
-                    )}
-                  />
-                </Grid>
-              </Grid>
-            </>
-          )}
+                {field.value && (
+                  <>
+                    <Divider sx={{ mb: 2.5 }} />
+                    <Grid container spacing={2.5}>
+                      <Grid size={{ xs: 12, sm: 6 }}>
+                        <Controller
+                          name="secondShiftStart"
+                          control={control}
+                          render={({ field: startField }) => (
+                            <TextField
+                              {...startField}
+                              label={t("workSchedule.startTime")}
+                              type="time"
+                              fullWidth
+                              slotProps={{ inputLabel: { shrink: true } }}
+                              error={!!errors.secondShiftStart}
+                              helperText={errors.secondShiftStart?.message}
+                            />
+                          )}
+                        />
+                      </Grid>
+                      <Grid size={{ xs: 12, sm: 6 }}>
+                        <Controller
+                          name="secondShiftEnd"
+                          control={control}
+                          render={({ field: endField }) => (
+                            <TextField
+                              {...endField}
+                              label={t("workSchedule.endTime")}
+                              type="time"
+                              fullWidth
+                              slotProps={{ inputLabel: { shrink: true } }}
+                              error={!!errors.secondShiftEnd}
+                              helperText={errors.secondShiftEnd?.message}
+                            />
+                          )}
+                        />
+                      </Grid>
+                    </Grid>
+                  </>
+                )}
+              </>
+            )}
+          />
         </SectionCard>
 
         <SectionCard sx={{ mb: 3 }}>
@@ -287,7 +300,7 @@ export function CreateWorkSchedulePage() {
                     label={t("workSchedule.lateGraceLabel")}
                     type="number"
                     fullWidth
-                    inputProps={{ min: 0 }}
+                    slotProps={{ htmlInput: { min: 0 } }}
                     onChange={(e) => field.onChange(Number(e.target.value))}
                     error={!!errors.lateGraceMinutes}
                     helperText={errors.lateGraceMinutes?.message}
@@ -305,7 +318,7 @@ export function CreateWorkSchedulePage() {
                     label={t("workSchedule.earlyLeaveGraceLabel")}
                     type="number"
                     fullWidth
-                    inputProps={{ min: 0 }}
+                    slotProps={{ htmlInput: { min: 0 } }}
                     onChange={(e) => field.onChange(Number(e.target.value))}
                     error={!!errors.earlyLeaveGraceMinutes}
                     helperText={errors.earlyLeaveGraceMinutes?.message}
@@ -323,7 +336,7 @@ export function CreateWorkSchedulePage() {
                     label={t("workSchedule.minimumWorkLabel")}
                     type="number"
                     fullWidth
-                    inputProps={{ min: 1 }}
+                    slotProps={{ htmlInput: { min: 1 } }}
                     onChange={(e) => field.onChange(Number(e.target.value))}
                     error={!!errors.minimumWorkMinutes}
                     helperText={errors.minimumWorkMinutes?.message}
@@ -338,7 +351,7 @@ export function CreateWorkSchedulePage() {
           <Button
             variant="outlined"
             onClick={() => void navigate("/work-schedules")}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
+            sx={{ color: "text.secondary" }}
           >
             {t("common.cancel")}
           </Button>
@@ -356,6 +369,6 @@ export function CreateWorkSchedulePage() {
           </Button>
         </Box>
       </form>
-    </Box>
+    </PageShell>
   );
 }

@@ -1,8 +1,11 @@
-export enum PositionAssignmentType {
-  Multiple = 1,
-  SinglePerDepartment = 2,
-  SingleCompanyWide = 3,
-}
+export const PositionAssignmentType = {
+  Multiple: 1,
+  SinglePerDepartment: 2,
+  SingleCompanyWide: 3,
+} as const;
+
+export type PositionAssignmentType =
+  (typeof PositionAssignmentType)[keyof typeof PositionAssignmentType];
 
 export interface PositionDto {
   id: number;
@@ -52,11 +55,43 @@ export function getLocalizedName(
   return language === "ar" ? position.nameAr : position.nameEn;
 }
 
+function normalizeAssignmentType(
+  value: PositionAssignmentType | string | number | null | undefined,
+): PositionAssignmentType | null {
+  if (value === null || value === undefined) return null;
+
+  if (typeof value === "number") {
+    return Object.values(PositionAssignmentType).includes(
+      value as PositionAssignmentType,
+    )
+      ? (value as PositionAssignmentType)
+      : null;
+  }
+
+  const trimmed = String(value).trim();
+
+  if (trimmed === "") return null;
+
+  if (Object.prototype.hasOwnProperty.call(PositionAssignmentType, trimmed)) {
+    return PositionAssignmentType[trimmed as keyof typeof PositionAssignmentType];
+  }
+
+  const numeric = Number(trimmed);
+
+  return Object.values(PositionAssignmentType).includes(
+    numeric as PositionAssignmentType,
+  )
+    ? (numeric as PositionAssignmentType)
+    : null;
+}
+
 export function getAssignmentTypeLabel(
-  type: PositionAssignmentType,
+  type: PositionAssignmentType | string | number | null | undefined,
   t: (key: string) => string,
 ): string {
-  switch (type) {
+  const normalized = normalizeAssignmentType(type);
+
+  switch (normalized) {
     case PositionAssignmentType.Multiple:
       return t("position.assignmentTypeMultiple");
     case PositionAssignmentType.SinglePerDepartment:

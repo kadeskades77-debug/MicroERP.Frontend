@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import Add from "@mui/icons-material/Add";
+import Cancel from "@mui/icons-material/Cancel";
 import CheckCircle from "@mui/icons-material/CheckCircle";
 import Delete from "@mui/icons-material/Delete";
 import Edit from "@mui/icons-material/Edit";
 import Lock from "@mui/icons-material/Lock";
+import LockOpen from "@mui/icons-material/LockOpen";
 import Payments from "@mui/icons-material/Payments";
 import PlayArrow from "@mui/icons-material/PlayArrow";
 import RateReview from "@mui/icons-material/RateReview";
@@ -25,7 +27,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   TextField,
@@ -40,35 +41,47 @@ import { hasPermission, permissions } from "../../../app/authorization";
 import { useTranslation } from "../../../app/i18n";
 import { useSnackbar } from "../../../app/providers/SnackbarContext";
 import {
+  AccessDenied,
   ConfirmDialog,
   EmptyState,
   LoadingSkeleton,
   PageError,
   PageHeader,
+  PageShell,
   StatusBadge,
+  TableRegion,
 } from "../../../components";
+import { rowKeyboardProps } from "../../../components/tableRowKeyboard";
+import { getApiErrorMessage } from "../../../services/api/apiError";
 import { useAuthStore } from "../../auth/store/authStore";
 import { usePayrollPeriods } from "../hooks/usePayrollPeriods";
 import { useCreatePayrollPeriod } from "../hooks/useCreatePayrollPeriod";
 import { useDeletePayrollPeriod } from "../hooks/useDeletePayrollPeriod";
 import { useGeneratePayroll } from "../hooks/useGeneratePayroll";
 import { useApprovePayrollPeriod } from "../hooks/useApprovePayrollPeriod";
+import { useRejectPayrollPeriod } from "../hooks/useRejectPayrollPeriod";
 import { usePayPayrollPeriod } from "../hooks/usePayPayrollPeriod";
 import { useClosePayrollPeriod } from "../hooks/useClosePayrollPeriod";
+import { useReopenPayrollPeriod } from "../hooks/useReopenPayrollPeriod";
 import { useUpdatePayrollPeriod } from "../hooks/useUpdatePayrollPeriod";
 import { usePayrollValidation } from "../hooks/usePayrollValidation";
 import { PreCheckDialog } from "../components/PreCheckDialog";
-import { createPayrollPeriodSchema } from "../schemas/payrollPeriodSchemas";
+import {
+  createPayrollPeriodSchema,
+  updatePayrollPeriodSchema,
+} from "../schemas/payrollPeriodSchemas";
 import type { CreatePayrollPeriodFormData } from "../schemas/payrollPeriodSchemas";
 import { PayrollPeriodStatus } from "../types/payroll.types";
 import {
   MONTH_NAMES,
+  getPeriodStatusKey,
   getPeriodStatusVariant,
 } from "../utils/payrollUtils";
 
 export function PayrollPeriodsPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const tableTitleId = useId();
   const { showError, showSuccess } = useSnackbar();
   const { currentUser } = useAuthStore();
 
@@ -77,15 +90,18 @@ export function PayrollPeriodsPage() {
   const canUpdate = hasPermission(currentUser?.permissions, permissions.payroll.update);
   const canDelete = hasPermission(currentUser?.permissions, permissions.payroll.delete);
   const canApprove = hasPermission(currentUser?.permissions, permissions.payroll.approvalApprove);
+  const canReject = hasPermission(currentUser?.permissions, permissions.payroll.approvalReject);
   const canPay = hasPermission(currentUser?.permissions, permissions.payroll.paymentPay);
 
-  const { data, isLoading, isError, error } = usePayrollPeriods();
+  const { data, isLoading, isError, error } = usePayrollPeriods({ enabled: canView });
   const createMutation = useCreatePayrollPeriod();
   const deleteMutation = useDeletePayrollPeriod();
   const generateMutation = useGeneratePayroll();
   const approveMutation = useApprovePayrollPeriod();
+  const rejectMutation = useRejectPayrollPeriod();
   const payMutation = usePayPayrollPeriod();
   const closeMutation = useClosePayrollPeriod();
+  const reopenMutation = useReopenPayrollPeriod();
   const updateMutation = useUpdatePayrollPeriod();
 
   const periods = data?.data ?? [];
@@ -96,15 +112,17 @@ export function PayrollPeriodsPage() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [generateDialogOpen, setGenerateDialogOpen] = useState(false);
   const [approveDialogOpen, setApproveDialogOpen] = useState(false);
+  const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
   const [payDialogOpen, setPayDialogOpen] = useState(false);
   const [closeDialogOpen, setCloseDialogOpen] = useState(false);
+  const [reopenDialogOpen, setReopenDialogOpen] = useState(false);
   const [selectedPeriodId, setSelectedPeriodId] = useState<number | null>(null);
   const [selectedPeriodName, setSelectedPeriodName] = useState("");
   const [preCheckDialogOpen, setPreCheckDialogOpen] = useState(false);
   const [preCheckPeriodId, setPreCheckPeriodId] = useState<number | null>(null);
 
   const { data: preCheckResult, isLoading: preCheckLoading, error: preCheckError, refetch: refetchPreCheck } =
-    usePayrollValidation(preCheckPeriodId);
+    usePayrollValidation(preCheckPeriodId, canView);
 
   const createSchema = createPayrollPeriodSchema(t);
   const {
@@ -122,9 +140,7 @@ export function PayrollPeriodsPage() {
     formState: { errors: editErrors },
     setValue: setEditValue,
   } = useForm<{ startDate: string; endDate: string }>({
-    resolver: zodResolver(
-      createPayrollPeriodSchema(t).pick({ startDate: true, endDate: true }),
-    ),
+    resolver: zodResolver(updatePayrollPeriodSchema(t)),
   });
 
   function openCreateDialog() {
@@ -145,7 +161,14 @@ export function PayrollPeriodsPage() {
   }
 
   function handleCreateSubmit(data: CreatePayrollPeriodFormData) {
-    createMutation.mutate(data, {
+    const payload = {
+      year: data.year,
+      month: data.month,
+      ...(data.startDate ? { startDate: data.startDate } : {}),
+      ...(data.endDate ? { endDate: data.endDate } : {}),
+    };
+
+    createMutation.mutate(payload, {
       onSuccess: (result) => {
         if (result.success) {
           showSuccess(t("payroll.periodCreateSuccess"));
@@ -206,7 +229,10 @@ export function PayrollPeriodsPage() {
           showError(result.message || t("payroll.generateError"));
         }
       },
-      onError: () => showError(t("payroll.generateError")),
+      onError: (error) =>
+        showError(
+          getApiErrorMessage(error, t("payroll.generateError")),
+        ),
     });
   }
 
@@ -223,6 +249,22 @@ export function PayrollPeriodsPage() {
         }
       },
       onError: () => showError(t("payroll.approvePeriodError")),
+    });
+  }
+
+  function handleRejectPeriod() {
+    if (selectedPeriodId === null) return;
+    rejectMutation.mutate(selectedPeriodId, {
+      onSuccess: (result) => {
+        if (result.success) {
+          showSuccess(t("payroll.rejectPeriodSuccess"));
+          setRejectDialogOpen(false);
+          setSelectedPeriodId(null);
+        } else {
+          showError(result.message || t("payroll.rejectPeriodError"));
+        }
+      },
+      onError: () => showError(t("payroll.rejectPeriodError")),
     });
   }
 
@@ -258,9 +300,25 @@ export function PayrollPeriodsPage() {
     });
   }
 
+  function handleReopen() {
+    if (selectedPeriodId === null) return;
+    reopenMutation.mutate(selectedPeriodId, {
+      onSuccess: (result) => {
+        if (result.success) {
+          showSuccess(t("payroll.reopenSuccess"));
+          setReopenDialogOpen(false);
+          setSelectedPeriodId(null);
+        } else {
+          showError(result.message || t("payroll.reopenError"));
+        }
+      },
+      onError: () => showError(t("payroll.reopenError")),
+    });
+  }
+
   if (!canView) {
     return (
-      <Box sx={{ maxWidth: 1400 }}>
+      <PageShell>
         <PageHeader
           title={t("payroll.periodsTitle")}
           subtitle={t("payroll.periodsSubtitle")}
@@ -270,22 +328,16 @@ export function PayrollPeriodsPage() {
           ]}
         />
         <Card elevation={0} sx={{ border: 1, borderColor: "divider", borderRadius: 3 }}>
-          <Box sx={{ py: 8, textAlign: "center" }}>
-            <Typography variant="h6" sx={{ color: "text.secondary", mb: 1 }}>
-              {t("common.accessDenied")}
-            </Typography>
-            <Typography variant="body2" sx={{ color: "text.secondary" }}>
-              {t("common.noPermission")}
-            </Typography>
-          </Box>
+          <AccessDenied />
         </Card>
-      </Box>
+      </PageShell>
     );
   }
 
   return (
-    <Box sx={{ maxWidth: 1400 }}>
+    <PageShell>
       <PageHeader
+        titleId={tableTitleId}
         title={t("payroll.periodsTitle")}
         subtitle={t("payroll.periodsSubtitle")}
         breadcrumbs={[
@@ -332,7 +384,7 @@ export function PayrollPeriodsPage() {
           elevation={0}
           sx={{ border: 1, borderColor: "divider", borderRadius: 3 }}
         >
-          <TableContainer sx={{ overflowX: "auto" }}>
+          <TableRegion labelId={tableTitleId}>
             <Table sx={{ minWidth: { xs: 600, sm: 800 } }}>
               <TableHead>
                 <TableRow>
@@ -357,6 +409,9 @@ export function PayrollPeriodsPage() {
                         "&:hover": { backgroundColor: "action.hover" },
                       }}
                       onClick={() => navigate(`/payroll/periods/${period.id}`)}
+                      {...rowKeyboardProps(() =>
+                        navigate(`/payroll/periods/${period.id}`),
+                      )}
                     >
                       <TableCell>
                         <Typography variant="body2" sx={{ fontWeight: 500 }}>
@@ -380,11 +435,7 @@ export function PayrollPeriodsPage() {
                       </TableCell>
                       <TableCell align="right">
                         <StatusBadge
-                          label={t(
-                            period.status === PayrollPeriodStatus.Open
-                              ? "payroll.periodOpen"
-                              : "payroll.periodClosed",
-                          )}
+                          label={t(getPeriodStatusKey(period.status) ?? "")}
                           variant={getPeriodStatusVariant(period.status)}
                         />
                       </TableCell>
@@ -427,7 +478,7 @@ export function PayrollPeriodsPage() {
                                 size="small"
                                 onClick={() => {
                                   setSelectedPeriodId(period.id);
-                                  setSelectedPeriodName(`${period.year} - ${MONTH_NAMES[period.month - 1]}`);
+                                  setSelectedPeriodName(`${period.year} - ${t(MONTH_NAMES[period.month - 1])}`);
                                   setGenerateDialogOpen(true);
                                 }}
                                 sx={{ color: "primary.main" }}
@@ -442,12 +493,27 @@ export function PayrollPeriodsPage() {
                                 size="small"
                                 onClick={() => {
                                   setSelectedPeriodId(period.id);
-                                  setSelectedPeriodName(`${period.year} - ${MONTH_NAMES[period.month - 1]}`);
+                                  setSelectedPeriodName(`${period.year} - ${t(MONTH_NAMES[period.month - 1])}`);
                                   setApproveDialogOpen(true);
                                 }}
                                 sx={{ color: "warning.main" }}
                               >
                                 <CheckCircle fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
+                          )}
+                          {period.status === PayrollPeriodStatus.Open && canReject && (
+                            <Tooltip title={t("payroll.rejectPeriod")}>
+                              <IconButton
+                                size="small"
+                                onClick={() => {
+                                  setSelectedPeriodId(period.id);
+                                  setSelectedPeriodName(`${period.year} - ${t(MONTH_NAMES[period.month - 1])}`);
+                                  setRejectDialogOpen(true);
+                                }}
+                                sx={{ color: "error.main" }}
+                              >
+                                <Cancel fontSize="small" />
                               </IconButton>
                             </Tooltip>
                           )}
@@ -457,7 +523,7 @@ export function PayrollPeriodsPage() {
                                 size="small"
                                 onClick={() => {
                                   setSelectedPeriodId(period.id);
-                                  setSelectedPeriodName(`${period.year} - ${MONTH_NAMES[period.month - 1]}`);
+                                  setSelectedPeriodName(`${period.year} - ${t(MONTH_NAMES[period.month - 1])}`);
                                   setPayDialogOpen(true);
                                 }}
                                 sx={{ color: "success.main" }}
@@ -472,12 +538,27 @@ export function PayrollPeriodsPage() {
                                 size="small"
                                 onClick={() => {
                                   setSelectedPeriodId(period.id);
-                                  setSelectedPeriodName(`${period.year} - ${MONTH_NAMES[period.month - 1]}`);
+                                  setSelectedPeriodName(`${period.year} - ${t(MONTH_NAMES[period.month - 1])}`);
                                   setCloseDialogOpen(true);
                                 }}
                                 sx={{ color: "error.main" }}
                               >
                                 <Lock fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
+                          )}
+                          {period.status === PayrollPeriodStatus.Closed && canUpdate && (
+                            <Tooltip title={t("payroll.reopen")}>
+                              <IconButton
+                                size="small"
+                                onClick={() => {
+                                  setSelectedPeriodId(period.id);
+                                  setSelectedPeriodName(`${period.year} - ${t(MONTH_NAMES[period.month - 1])}`);
+                                  setReopenDialogOpen(true);
+                                }}
+                                sx={{ color: "info.main" }}
+                              >
+                                <LockOpen fontSize="small" />
                               </IconButton>
                             </Tooltip>
                           )}
@@ -487,7 +568,7 @@ export function PayrollPeriodsPage() {
                                 size="small"
                                 onClick={() => {
                                   setSelectedPeriodId(period.id);
-                                  setSelectedPeriodName(`${period.year} - ${MONTH_NAMES[period.month - 1]}`);
+                                  setSelectedPeriodName(`${period.year} - ${t(MONTH_NAMES[period.month - 1])}`);
                                   setDeleteDialogOpen(true);
                                 }}
                                 sx={{ color: "error.main" }}
@@ -503,7 +584,7 @@ export function PayrollPeriodsPage() {
                 })}
               </TableBody>
             </Table>
-          </TableContainer>
+          </TableRegion>
         </Card>
       )}
 
@@ -534,11 +615,14 @@ export function PayrollPeriodsPage() {
                   ))}
                 </Select>
                 {createErrors.month && (
-                  <Typography variant="caption" color="error" sx={{ mt: 0.5, ml: 1.75 }}>
+                  <Typography variant="caption" color="error" sx={{ mt: 0.5, ms: 1.75 }}>
                     {createErrors.month.message}
                   </Typography>
                 )}
               </FormControl>
+              <Typography variant="caption" color="text.secondary">
+                {t("payroll.datesOptionalHint")}
+              </Typography>
               <TextField
                 label={t("payroll.startDate")}
                 type="date"
@@ -686,12 +770,44 @@ export function PayrollPeriodsPage() {
         }}
       />
 
+      <ConfirmDialog
+        open={rejectDialogOpen}
+        title={t("payroll.rejectPeriodTitle")}
+        message={t("payroll.rejectPeriodMessage")}
+        itemName={selectedPeriodName}
+        confirmLabel={t("payroll.rejectPeriod")}
+        confirmColor="error"
+        loading={rejectMutation.isPending}
+        onConfirm={handleRejectPeriod}
+        onCancel={() => {
+          setRejectDialogOpen(false);
+          setSelectedPeriodId(null);
+          setSelectedPeriodName("");
+        }}
+      />
+
+      <ConfirmDialog
+        open={reopenDialogOpen}
+        title={t("payroll.reopenTitle")}
+        message={t("payroll.reopenMessage")}
+        itemName={selectedPeriodName}
+        confirmLabel={t("payroll.reopen")}
+        confirmColor="warning"
+        loading={reopenMutation.isPending}
+        onConfirm={handleReopen}
+        onCancel={() => {
+          setReopenDialogOpen(false);
+          setSelectedPeriodId(null);
+          setSelectedPeriodName("");
+        }}
+      />
+
       <PreCheckDialog
         open={preCheckDialogOpen}
         periodName={
           preCheckPeriodId
             ? periods.find((p) => p.id === preCheckPeriodId)
-              ? `${periods.find((p) => p.id === preCheckPeriodId)!.year} - ${MONTH_NAMES[periods.find((p) => p.id === preCheckPeriodId)!.month - 1]}`
+              ? `${periods.find((p) => p.id === preCheckPeriodId)!.year} - ${t(MONTH_NAMES[periods.find((p) => p.id === preCheckPeriodId)!.month - 1])}`
               : ""
             : ""
         }
@@ -704,6 +820,6 @@ export function PayrollPeriodsPage() {
         }}
         onRetry={() => refetchPreCheck()}
       />
-    </Box>
+    </PageShell>
   );
 }

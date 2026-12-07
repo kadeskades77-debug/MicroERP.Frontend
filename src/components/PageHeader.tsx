@@ -6,29 +6,43 @@ import {
 } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
 
+import { typeScale } from "../app/theme/tokens";
+
 export interface BreadcrumbItem {
   label: string;
   to?: string;
 }
 
+type PageHeaderVariant = "page" | "section";
+
 interface PageHeaderProps {
   title: string;
   subtitle?: string;
   breadcrumbs?: BreadcrumbItem[];
+  breadcrumbsLabel?: string;
   actions?: React.ReactNode;
+  variant?: PageHeaderVariant;
+  titleId?: string;
 }
 
 export function PageHeader({
   title,
   subtitle,
   breadcrumbs,
+  breadcrumbsLabel,
   actions,
+  variant = "page",
+  titleId,
 }: PageHeaderProps) {
+  const isPage = variant === "page";
+  const titleType = isPage ? typeScale.pageTitle : typeScale.section;
+
   return (
     <Box sx={{ mb: 3 }}>
       {breadcrumbs && breadcrumbs.length > 0 && (
         <MuiBreadcrumbs
           sx={{ mb: 1.5 }}
+          aria-label={breadcrumbsLabel}
           separator={<Box sx={{ color: "text.secondary", fontSize: "0.75rem" }}>/</Box>}
         >
           {breadcrumbs.map((item, index) => {
@@ -80,12 +94,14 @@ export function PageHeader({
           flexWrap: "wrap",
         }}
       >
-        <Box>
+        <Box sx={{ minWidth: 0 }}>
           <Typography
-            variant="h4"
+            variant={isPage ? "h4" : "h6"}
+            component={isPage ? "h1" : "h2"}
+            id={titleId}
             sx={{
-              fontWeight: 700,
-              fontSize: { xs: "1.5rem", md: "1.875rem" },
+              fontWeight: titleType.fontWeight,
+              fontSize: titleType.fontSize,
             }}
           >
             {title}
@@ -96,7 +112,7 @@ export function PageHeader({
               sx={{
                 mt: 0.5,
                 color: "text.secondary",
-                fontSize: "0.875rem",
+                fontSize: typeScale.body.fontSize,
               }}
             >
               {subtitle}
@@ -105,7 +121,14 @@ export function PageHeader({
         </Box>
 
         {actions && (
-          <Box sx={{ display: "flex", gap: 1, flexShrink: 0 }}>
+          <Box
+            sx={{
+              display: "flex",
+              gap: 1,
+              flexWrap: "wrap",
+              alignItems: "center",
+            }}
+          >
             {actions}
           </Box>
         )}

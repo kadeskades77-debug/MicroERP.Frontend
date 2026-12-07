@@ -5,13 +5,12 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   Tooltip,
   Typography,
 } from "@mui/material";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { hasPermission, permissions } from "../../../app/authorization";
@@ -24,6 +23,8 @@ import {
   LoadingSkeleton,
   PageError,
   PageHeader,
+  PageShell,
+  TableRegion,
 } from "../../../components";
 import { useDeletedDepartments } from "../hooks/useDeletedDepartments";
 import { useRestoreDepartment } from "../hooks/useRestoreDepartment";
@@ -32,6 +33,7 @@ import { getLocalizedName } from "../types/department.types";
 
 export function DeletedDepartmentListPage() {
   const { t, language } = useTranslation();
+  const tableTitleId = useId();
   const queryClient = useQueryClient();
   const { showError, showSuccess } = useSnackbar();
   const { currentUser } = useAuthStore();
@@ -86,8 +88,9 @@ export function DeletedDepartmentListPage() {
   }
 
   return (
-    <Box sx={{ maxWidth: 1400 }}>
+    <PageShell>
       <PageHeader
+        titleId={tableTitleId}
         title={t("department.deletedTitle")}
         subtitle={t("department.deletedSubtitle")}
         breadcrumbs={[
@@ -121,7 +124,7 @@ export function DeletedDepartmentListPage() {
         )}
 
         {!isLoading && !isError && departments.length > 0 && (
-          <TableContainer>
+          <TableRegion labelId={tableTitleId}>
             <Table>
               <TableHead>
                 <TableRow>
@@ -178,7 +181,7 @@ export function DeletedDepartmentListPage() {
                 ))}
               </TableBody>
             </Table>
-          </TableContainer>
+          </TableRegion>
         )}
       </Card>
 
@@ -193,6 +196,6 @@ export function DeletedDepartmentListPage() {
         onConfirm={handleRestoreConfirm}
         onCancel={handleRestoreCancel}
       />
-    </Box>
+    </PageShell>
   );
 }

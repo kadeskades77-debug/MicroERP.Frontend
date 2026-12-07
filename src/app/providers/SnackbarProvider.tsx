@@ -9,6 +9,9 @@ import {
   SnackbarContext,
   type SnackbarContextValue,
 } from "./SnackbarContext";
+import { useAppSettings } from "./AppSettingsContext";
+import { useTranslation } from "../i18n";
+import { typeScale } from "../theme/tokens";
 
 type SnackbarSeverity = "success" | "error" | "warning" | "info";
 
@@ -16,6 +19,7 @@ interface SnackbarState {
   open: boolean;
   message: string;
   severity: SnackbarSeverity;
+  id: number;
 }
 
 interface AppSnackbarProps {
@@ -31,21 +35,32 @@ function AppSnackbar({
   severity,
   onClose,
 }: AppSnackbarProps) {
+  const { direction } = useAppSettings();
+  const { t } = useTranslation();
+
   return (
     <Snackbar
       open={open}
       autoHideDuration={4000}
       onClose={onClose}
-      anchorOrigin={{ vertical: "top", horizontal: "right" }}
+      anchorOrigin={{
+        vertical: "top",
+        horizontal: direction === "rtl" ? "left" : "right",
+      }}
     >
       <Alert
         onClose={onClose}
         severity={severity}
-        variant="filled"
+        closeText={t("common.close")}
+        // LM-03: `filled` pairs severity `main` with MUI's contrastText
+        // (near-black at threshold 3), giving error ~4.05:1 black-on-red.
+        // `standard` inherits the theme's statusSoft background +
+        // statusOnSoft foreground/icon pairing (8.2-13.5:1 both modes).
+        variant="standard"
         sx={{
           width: "100%",
           minWidth: 280,
-          fontWeight: 500,
+          fontWeight: typeScale.body.fontWeight,
         }}
       >
         {message}
@@ -65,11 +80,17 @@ export function SnackbarProvider({
     open: false,
     message: "",
     severity: "info",
+    id: 0,
   });
 
   const showSnackbar = useCallback(
     (message: string, severity: SnackbarSeverity = "info") => {
-      setSnackbar({ open: true, message, severity });
+      setSnackbar((prev) => ({
+        open: true,
+        message,
+        severity,
+        id: prev.id + 1,
+      }));
     },
     [],
   );
@@ -105,6 +126,7 @@ export function SnackbarProvider({
     <SnackbarContext.Provider value={value}>
       {children}
       <AppSnackbar
+        key={snackbar.id}
         open={snackbar.open}
         message={snackbar.message}
         severity={snackbar.severity}

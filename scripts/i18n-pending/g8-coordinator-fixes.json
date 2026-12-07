@@ -1,0 +1,25 @@
+{
+  "group": "g8-coordinator-fixes",
+  "keys": {
+    "holiday.previousMonth": { "en": "Previous month", "ar": "الشهر السابق" },
+    "holiday.nextMonth": { "en": "Next month", "ar": "الشهر التالي" },
+    "attendance.device.deviceCodeHint": { "en": "Device code cannot be changed.", "ar": "لا يمكن تغيير رمز الجهاز." },
+    "leaveDocuments.categoryImage": { "en": "Image", "ar": "صورة" },
+    "leaveDocuments.categoryPdf": { "en": "PDF", "ar": "ملف PDF" },
+    "leaveDocuments.categoryDocument": { "en": "Document", "ar": "مستند" },
+    "leaveDocuments.categoryText": { "en": "Text", "ar": "نص" },
+    "leaveDocuments.categoryFile": { "en": "File", "ar": "ملف" },
+    "employee.leave.totalRequests": { "en": "Total Requests", "ar": "إجمالي الطلبات" },
+    "employee.leave.approved": { "en": "Approved", "ar": "المعتمدة" },
+    "employee.leave.pending": { "en": "Pending", "ar": "قيد الانتظار" },
+    "employee.leave.rejected": { "en": "Rejected", "ar": "المرفوضة" },
+    "employee.leave.cancelled": { "en": "Cancelled", "ar": "الملغاة" },
+    "payroll.comparison.statusAdded": { "en": "Added", "ar": "مضاف" },
+    "payroll.comparison.statusRemoved": { "en": "Removed", "ar": "محذوف" },
+    "payroll.comparison.statusChanged": { "en": "Changed", "ar": "معدّل" },
+    "payroll.comparison.statusUnchanged": { "en": "Unchanged", "ar": "دون تغيير" }
+  },
+  "reuse": [],
+  "componentFixes": [],
+  "notes": "Coordinator-authored keys for component call-site fixes applied in Topic 43 T43-9: holiday calendar prev/next month aria-labels (HolidayCalendarPage), attendance device-code locked-field helper hint (UpdateAttendanceDevicePage), LeaveAttachmentsSection file-category labels (Image/PDF/Document/Text/File), EmployeeLeaveSection dynamic-key tiles (employee.leave.totalRequests/approved/pending/rejected/cancelled), and PayrollComparisonPage dynamic status chips (payroll.comparison.statusAdded/statusRemoved/statusChanged/statusUnchanged per ComparisonStatus values). AR status wording aligned with existing leave.statusApproved/Pending/Rejected/Cancelled entries."
+}

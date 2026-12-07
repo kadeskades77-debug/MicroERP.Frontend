@@ -10,11 +10,12 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { useEffect, useMemo } from "react";
+import { useEffect, useId, useMemo } from "react";
 import { useForm } from "react-hook-form";
 
 import { useTranslation } from "../../../app/i18n";
 import { useSnackbar } from "../../../app/providers/SnackbarContext";
+import { getApiErrorMessage } from "../../../services/api/apiError";
 import { useUpdateEmployeeSalary } from "../hooks/useUpdateEmployeeSalary";
 import { salarySchema, type SalaryFormData } from "../schemas/salarySchemaI18n";
 
@@ -36,6 +37,8 @@ export function UpdateSalaryDialog({
   const { t } = useTranslation();
   const { showError } = useSnackbar();
   const changeSalary = useUpdateEmployeeSalary();
+  const titleId = useId();
+  const descriptionId = useId();
 
   const schema = useMemo(() => salarySchema(t), [t]);
 
@@ -48,13 +51,16 @@ export function UpdateSalaryDialog({
     if (open) {
       salaryForm.reset({ salary: currentSalary });
     }
-  }, [open, currentSalary]);
+  }, [open, currentSalary, salaryForm]);
 
   function handleClose() {
+    if (changeSalary.isPending) return;
     onClose();
   }
 
   function handleSubmit(data: SalaryFormData) {
+    if (changeSalary.isPending) return;
+
     changeSalary.mutate(
       { id: employeeId, data: { salary: data.salary } },
       {
@@ -65,7 +71,11 @@ export function UpdateSalaryDialog({
             showError(result.message || t("employee.changeSalaryError"));
           }
         },
-        onError: () => { showError(t("employee.changeSalaryError")); },
+        onError: (error) => {
+          showError(
+            getApiErrorMessage(error, t("employee.changeSalaryError")),
+          );
+        },
       },
     );
   }
@@ -76,10 +86,16 @@ export function UpdateSalaryDialog({
       onClose={handleClose}
       maxWidth="sm"
       fullWidth
+      aria-labelledby={titleId}
+      aria-describedby={descriptionId}
     >
-      <DialogTitle sx={{ fontWeight: 600 }}>{t("employee.changeSalary")}</DialogTitle>
+      <DialogTitle id={titleId} sx={{ fontWeight: 600 }}>{t("employee.changeSalary")}</DialogTitle>
       <DialogContent>
-        <Typography variant="body2" sx={{ mb: 2, color: "text.secondary" }}>
+        <Typography
+          id={descriptionId}
+          variant="body2"
+          sx={{ mb: 2, color: "text.secondary" }}
+        >
           {t("employee.confirmChangeSalary")}
         </Typography>
         <Typography variant="body2" sx={{ fontWeight: 600, mb: 1 }}>
@@ -98,7 +114,11 @@ export function UpdateSalaryDialog({
         </Box>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2.5 }}>
-        <Button onClick={handleClose} sx={{ color: "text.secondary" }}>
+        <Button
+          onClick={handleClose}
+          disabled={changeSalary.isPending}
+          sx={{ color: "text.secondary" }}
+        >
           {t("common.cancel")}
         </Button>
         <Button

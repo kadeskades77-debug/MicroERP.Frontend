@@ -1,6 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
-  Alert,
   Box,
   Button,
   CircularProgress,
@@ -18,7 +17,7 @@ import { useNavigate } from "react-router-dom";
 
 import { useTranslation } from "../../../app/i18n";
 import { useSnackbar } from "../../../app/providers/SnackbarContext";
-import { SectionCard } from "../../../components";
+import { FormError, SectionCard } from "../../../components";
 import { CANDIDATE_SOURCE_OPTIONS } from "../constants/recruitmentConstants";
 import {
   useCreateCandidate,
@@ -113,11 +112,7 @@ export function CandidateForm({ candidate }: CandidateFormProps) {
       onSubmit={handleSubmit(onSubmit, focusFirstFormError)}
       noValidate
     >
-      {serverError && (
-        <Alert severity="error" sx={{ mb: 3, borderRadius: 2 }}>
-          {serverError}
-        </Alert>
-      )}
+      {serverError && <FormError message={serverError} />}
 
       <SectionCard
         title={t("recruitment.candidates.sectionProfile")}
@@ -287,7 +282,7 @@ export function CandidateForm({ candidate }: CandidateFormProps) {
           variant="outlined"
           onClick={() => navigate("/recruitment/candidates")}
           disabled={isSubmitting}
-          sx={{ borderColor: "divider", color: "text.secondary" }}
+          sx={{ color: "text.secondary" }}
         >
           {t("common.cancel")}
         </Button>

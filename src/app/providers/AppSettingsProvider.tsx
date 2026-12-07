@@ -1,6 +1,12 @@
-import { useCallback, useMemo, useState } from "react";
+import {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from "react";
 import type { ReactNode } from "react";
 
+import { invalidateFormatLanguage } from "../i18n/format";
 import {
   AppSettingsContext,
   type AppSettingsContextValue,
@@ -14,7 +20,13 @@ const LANGUAGE_KEY = "appLanguage";
 const THEME_MODE_KEY = "appThemeMode";
 
 function getInitialLanguage(): Language {
-  const stored = localStorage.getItem(LANGUAGE_KEY);
+  let stored: string | null = null;
+
+  try {
+    stored = localStorage.getItem(LANGUAGE_KEY);
+  } catch {
+    /* storage unavailable: fall back to default */
+  }
 
   if (stored === "ar" || stored === "en") {
     return stored;
@@ -24,7 +36,13 @@ function getInitialLanguage(): Language {
 }
 
 function getInitialThemeMode(): ThemeMode {
-  const stored = localStorage.getItem(THEME_MODE_KEY);
+  let stored: string | null = null;
+
+  try {
+    stored = localStorage.getItem(THEME_MODE_KEY);
+  } catch {
+    /* storage unavailable: fall back to default */
+  }
 
   if (stored === "light" || stored === "dark") {
     return stored;
@@ -53,20 +71,44 @@ export function AppSettingsProvider({
 
   const direction = languageToDirection(language);
 
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.dir = direction;
+    root.lang = language;
+  }, [language, direction]);
+
   const setLanguage = useCallback((lang: Language) => {
     setLanguageState(lang);
-    localStorage.setItem(LANGUAGE_KEY, lang);
+
+    try {
+      localStorage.setItem(LANGUAGE_KEY, lang);
+    } catch {
+      /* storage unavailable: keep in-memory state only */
+    }
+
+    invalidateFormatLanguage();
   }, []);
 
   const setThemeMode = useCallback((mode: ThemeMode) => {
     setThemeModeState(mode);
-    localStorage.setItem(THEME_MODE_KEY, mode);
+
+    try {
+      localStorage.setItem(THEME_MODE_KEY, mode);
+    } catch {
+      /* storage unavailable: keep in-memory state only */
+    }
   }, []);
 
   const toggleTheme = useCallback(() => {
     setThemeModeState((prev) => {
       const next = prev === "light" ? "dark" : "light";
-      localStorage.setItem(THEME_MODE_KEY, next);
+
+      try {
+        localStorage.setItem(THEME_MODE_KEY, next);
+      } catch {
+        /* storage unavailable: keep in-memory state only */
+      }
+
       return next;
     });
   }, []);

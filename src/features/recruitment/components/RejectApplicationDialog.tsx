@@ -1,6 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
-  Alert,
   Box,
   Button,
   CircularProgress,
@@ -15,6 +14,7 @@ import { useForm } from "react-hook-form";
 
 import { useTranslation } from "../../../app/i18n";
 import { useSnackbar } from "../../../app/providers/SnackbarContext";
+import { FormError } from "../../../components";
 import { useRejectJobApplication } from "../hooks/useApplications";
 import {
   rejectApplicationSchema,
@@ -98,11 +98,7 @@ export function RejectApplicationDialog({
       </DialogTitle>
       <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate>
         <DialogContent>
-          {serverError && (
-            <Alert severity="error" sx={{ mb: 2, borderRadius: 2 }}>
-              {serverError}
-            </Alert>
-          )}
+          {serverError && <FormError message={serverError} />}
           <TextField
             label={t("recruitment.applications.rejectionReason")}
             fullWidth

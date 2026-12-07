@@ -24,6 +24,9 @@ export function useAddUserPermissionGroups() {
       void queryClient.invalidateQueries({
         queryKey: userKeys.effectivePermissions(variables.userId),
       });
+      void queryClient.invalidateQueries({
+        queryKey: userKeys.effectivePermissionGroups(variables.userId),
+      });
     },
   });
 }
@@ -44,6 +47,9 @@ export function useRemoveUserPermissionGroup() {
       void queryClient.invalidateQueries({
         queryKey: userKeys.effectivePermissions(variables.userId),
       });
+      void queryClient.invalidateQueries({
+        queryKey: userKeys.effectivePermissionGroups(variables.userId),
+      });
     },
   });
 }
@@ -62,6 +68,9 @@ export function useRemoveAllUserPermissionGroups() {
       });
       void queryClient.invalidateQueries({
         queryKey: userKeys.effectivePermissions(userId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: userKeys.effectivePermissionGroups(userId),
       });
     },
   });
@@ -82,6 +91,9 @@ export function useReplaceUserPermissionGroups() {
       });
       void queryClient.invalidateQueries({
         queryKey: userKeys.effectivePermissions(variables.userId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: userKeys.effectivePermissionGroups(variables.userId),
       });
     },
   });

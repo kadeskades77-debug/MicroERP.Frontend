@@ -16,6 +16,7 @@ import {
   PageError,
   PageHeader,
   PageLoading,
+  PageShell,
   SectionCard,
   StatusBadge,
 } from "../../../../components";
@@ -80,7 +81,7 @@ export function RoleDetailPage() {
   }
 
   return (
-    <Box sx={{ maxWidth: 1000 }}>
+    <PageShell width="detail">
       <PageHeader
         title={role.name}
         subtitle={role.description ?? undefined}
@@ -94,7 +95,7 @@ export function RoleDetailPage() {
             <Button
               variant="outlined"
               onClick={() => navigate("/admin/roles")}
-              sx={{ borderColor: "divider", color: "text.secondary" }}
+              sx={{ color: "text.secondary" }}
             >
               {t("employee.back")}
             </Button>
@@ -206,6 +207,6 @@ export function RoleDetailPage() {
         onConfirm={handleDeleteConfirm}
         onCancel={() => setDeleteDialogOpen(false)}
       />
-    </Box>
+    </PageShell>
   );
 }

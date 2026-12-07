@@ -1,8 +1,5 @@
 import type { OfferStatus } from "./recruitment.enums";
-import type {
-  PageFilter,
-  RecruitmentPagedResult,
-} from "./recruitmentQuery.types";
+import type { PageFilter } from "./recruitmentQuery.types";
 
 export interface JobOfferListDto {
   id: number;
@@ -68,6 +65,3 @@ export interface JobOfferFilterDto extends PageFilter {
   fromDate?: string | null;
   toDate?: string | null;
 }
-
-export type JobOfferPagedResult =
-  RecruitmentPagedResult<JobOfferListDto>;

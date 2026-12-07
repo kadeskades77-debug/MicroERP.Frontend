@@ -1,13 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  Alert,
-  Box,
-  Button,
-  CircularProgress,
-  Grid,
-  TextField,
-  Typography,
-} from "@mui/material";
+import { Box, Button, CircularProgress, Grid, TextField } from "@mui/material";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
@@ -15,7 +7,7 @@ import { useNavigate } from "react-router-dom";
 import { hasPermission, permissions } from "../../../../app/authorization";
 import { useTranslation } from "../../../../app/i18n";
 import { useSnackbar } from "../../../../app/providers/SnackbarContext";
-import { PageHeader, SectionCard } from "../../../../components";
+import { AccessDenied, FormError, PageHeader, PageShell, SectionCard } from "../../../../components";
 import { useAuthStore } from "../../../auth/store/authStore";
 import { useCreateRole } from "../hooks/useCreateRole";
 import {
@@ -72,7 +64,7 @@ export function CreateRolePage() {
 
   if (!canCreate) {
     return (
-      <Box sx={{ maxWidth: 900 }}>
+      <PageShell width="form">
         <PageHeader
           title={t("roles.createRole")}
           subtitle={t("roles.createRoleSubtitle")}
@@ -83,24 +75,16 @@ export function CreateRolePage() {
           ]}
         />
         <SectionCard>
-          <Box sx={{ py: 6, textAlign: "center" }}>
-            <Typography variant="h6" sx={{ color: "text.secondary", mb: 1 }}>
-              {t("employee.accessDenied")}
-            </Typography>
-            <Typography variant="body2" sx={{ color: "text.secondary", mb: 3 }}>
-              {t("roles.noPermissionToCreate")}
-            </Typography>
-            <Button variant="contained" onClick={() => navigate("/admin/roles")}>
+          <AccessDenied action={<Button variant="contained" onClick={() => navigate("/admin/roles")}>
               {t("employee.back")}
-            </Button>
-          </Box>
+            </Button>} />
         </SectionCard>
-      </Box>
+      </PageShell>
     );
   }
 
   return (
-    <Box sx={{ maxWidth: 900 }}>
+    <PageShell width="form">
       <PageHeader
         title={t("roles.createRole")}
         subtitle={t("roles.createRoleSubtitle")}
@@ -114,7 +98,7 @@ export function CreateRolePage() {
             variant="outlined"
             onClick={() => navigate("/admin/roles")}
             disabled={isSubmitting}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
+            sx={{ color: "text.secondary" }}
           >
             {t("common.cancel")}
           </Button>
@@ -122,11 +106,7 @@ export function CreateRolePage() {
       />
 
       <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate>
-        {serverError && (
-          <Alert severity="error" sx={{ mb: 3, borderRadius: 2 }}>
-            {serverError}
-          </Alert>
-        )}
+        {serverError && <FormError message={serverError} />}
 
         <SectionCard title={t("roles.roleInformation")} sx={{ mb: 3 }}>
           <Grid container spacing={3}>
@@ -167,7 +147,7 @@ export function CreateRolePage() {
             variant="outlined"
             onClick={() => navigate("/admin/roles")}
             disabled={isSubmitting}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
+            sx={{ color: "text.secondary" }}
           >
             {t("common.cancel")}
           </Button>
@@ -185,6 +165,6 @@ export function CreateRolePage() {
           </Button>
         </Box>
       </Box>
-    </Box>
+    </PageShell>
   );
 }

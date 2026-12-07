@@ -16,36 +16,6 @@ function normalizeDto(
   };
 }
 
-export async function getInterviewEvaluation(
-  id: number,
-): Promise<ApiResult<InterviewEvaluationDto>> {
-  const response = await apiClient.get<ApiResult<InterviewEvaluationDto>>(
-    `/InterviewEvaluation/${id}`,
-  );
-  if (response.data.data) {
-    return {
-      ...response.data,
-      data: normalizeDto(response.data.data),
-    };
-  }
-  return response.data;
-}
-
-export async function getInterviewEvaluationByInterview(
-  interviewId: number,
-): Promise<ApiResult<InterviewEvaluationDto>> {
-  const response = await apiClient.get<ApiResult<InterviewEvaluationDto>>(
-    `/InterviewEvaluation/by-interview/${interviewId}`,
-  );
-  if (response.data.data) {
-    return {
-      ...response.data,
-      data: normalizeDto(response.data.data),
-    };
-  }
-  return response.data;
-}
-
 export async function createInterviewEvaluation(
   dto: CreateInterviewEvaluationDto,
 ): Promise<ApiResult<InterviewEvaluationDto>> {

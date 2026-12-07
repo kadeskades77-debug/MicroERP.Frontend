@@ -7,7 +7,6 @@ import {
   getInterviewReport,
   getOfferReport,
   getRecruitmentDashboard,
-  getRecruitmentSummary,
   getVacancyReport,
 } from "../api/recruitmentReportApi";
 import { recruitmentKeys } from "../query-keys";
@@ -24,17 +23,11 @@ import type {
   VacancyReportDto,
 } from "../types/report.types";
 
-export function useRecruitmentDashboard() {
+export function useRecruitmentDashboard(options?: ReportQueryOptions) {
   return useQuery({
     queryKey: recruitmentKeys.dashboard(),
     queryFn: getRecruitmentDashboard,
-  });
-}
-
-export function useRecruitmentSummary(filter: RecruitmentReportFilterDto) {
-  return useQuery({
-    queryKey: recruitmentKeys.reportSummary(filter),
-    queryFn: () => getRecruitmentSummary(filter),
+    enabled: options?.enabled ?? true,
   });
 }
 

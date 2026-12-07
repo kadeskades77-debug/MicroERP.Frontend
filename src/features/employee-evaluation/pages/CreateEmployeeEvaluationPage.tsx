@@ -3,6 +3,7 @@ import { useEffect, useMemo } from "react";
 import {
   Box,
   Button,
+  Chip,
   CircularProgress,
   FormControl,
   FormHelperText,
@@ -12,25 +13,26 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   TextField,
   Typography,
 } from "@mui/material";
-import { useForm, Controller } from "react-hook-form";
+import { useForm, Controller, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useNavigate } from "react-router-dom";
 
 import { hasPermission, permissions } from "../../../app/authorization";
 import { useTranslation } from "../../../app/i18n";
 import { useSnackbar } from "../../../app/providers/SnackbarContext";
-import { PageHeader, SectionCard } from "../../../components";
+import { AccessDenied, PageHeader, PageShell, SectionCard, TableRegion } from "../../../components";
 import { useAuthStore } from "../../auth/store/authStore";
 import { useEmployeeLookup } from "../../employee/hooks/useEmployeeLookup";
 import { useEvaluationPeriods } from "../../evaluation-period/hooks/useEvaluationPeriods";
+import { EvaluationPeriodStatus } from "../../evaluation-period/types/evaluationPeriod.types";
 import { useEvaluationTemplate } from "../../evaluation-template/hooks/useEvaluationTemplate";
 import { useEvaluationTemplates } from "../../evaluation-template/hooks/useEvaluationTemplates";
+import { EvaluationCriterionSource } from "../../evaluation-template/types/evaluationTemplate.types";
 import { useCreateEmployeeEvaluation } from "../hooks/useCreateEmployeeEvaluation";
 import {
   createEmployeeEvaluationSchema,
@@ -54,15 +56,17 @@ export function CreateEmployeeEvaluationPage() {
   const { data: templatesData } = useEvaluationTemplates();
 
   const employees = employeeLookup?.data ?? [];
-  const periods = periodsData?.data ?? [];
-  const templates = templatesData?.data ?? [];
+  const periods = (periodsData?.data ?? []).filter(
+    (period) => period.status === EvaluationPeriodStatus.Open,
+  );
+  const templates = (templatesData?.data ?? []).filter((tpl) => tpl.isActive);
 
   const schema = useMemo(() => createEmployeeEvaluationSchema(t), [t]);
 
   const {
     control,
     handleSubmit,
-    watch,
+    getValues,
     setValue,
     formState: { errors, isSubmitting },
   } = useForm<CreateEmployeeEvaluationFormData>({
@@ -75,30 +79,38 @@ export function CreateEmployeeEvaluationPage() {
     },
   });
 
-  const selectedTemplateId = watch("templateId");
+  const selectedTemplateId = useWatch({ control, name: "templateId" });
+  const items = useWatch({ control, name: "items" });
   const { data: templateData } = useEvaluationTemplate(selectedTemplateId);
   const selectedTemplate = templateData?.data;
 
+  const criteriaMap = useMemo(
+    () => new Map((selectedTemplate?.criteria ?? []).map((c) => [c.id, c])),
+    [selectedTemplate],
+  );
+
   useEffect(() => {
     if (selectedTemplate && selectedTemplate.criteria.length > 0) {
-      const existingItems = watch("items");
+      const existingItems = getValues("items");
 
-      const newItems = selectedTemplate.criteria.map((c) => {
-        const existing = existingItems.find((i) => i.criterionId === c.id);
-        return {
-          criterionId: c.id,
-          score: existing?.score ?? 0,
-          notes: existing?.notes ?? "",
-        };
-      });
+      const newItems = selectedTemplate.criteria
+        .filter((c) => c.source === EvaluationCriterionSource.Manual)
+        .map((c) => {
+          const existing = existingItems.find((i) => i.criterionId === c.id);
+          return {
+            criterionId: c.id,
+            score: existing?.score ?? 0,
+            notes: existing?.notes ?? "",
+          };
+        });
 
       setValue("items", newItems, { shouldValidate: true });
     }
-  }, [selectedTemplate, setValue, watch]);
+  }, [selectedTemplate, setValue, getValues]);
 
   if (!canCreate) {
     return (
-      <Box sx={{ maxWidth: 800 }}>
+      <PageShell width="narrow">
         <PageHeader
           title={t("evaluation.createTitle")}
           breadcrumbs={[
@@ -107,12 +119,8 @@ export function CreateEmployeeEvaluationPage() {
             { label: t("evaluation.createTitle") },
           ]}
         />
-        <SectionCard sx={{ p: 4, textAlign: "center" }}>
-          <Typography variant="body1" color="text.secondary">
-            {t("common.accessDenied")}
-          </Typography>
-        </SectionCard>
-      </Box>
+        <SectionCard><AccessDenied /></SectionCard>
+      </PageShell>
     );
   }
 
@@ -122,11 +130,17 @@ export function CreateEmployeeEvaluationPage() {
         employeeId: data.employeeId,
         periodId: data.periodId,
         templateId: data.templateId,
-        items: data.items.map((item) => ({
-          criterionId: item.criterionId,
-          score: item.score,
-          notes: item.notes || undefined,
-        })),
+        items: data.items
+          .filter(
+            (item) =>
+              criteriaMap.get(item.criterionId)?.source ===
+              EvaluationCriterionSource.Manual,
+          )
+          .map((item) => ({
+            criterionId: item.criterionId,
+            score: item.score,
+            notes: item.notes || undefined,
+          })),
       },
       {
         onSuccess: (result) => {
@@ -142,10 +156,8 @@ export function CreateEmployeeEvaluationPage() {
     );
   }
 
-  const items = watch("items");
-
   return (
-    <Box sx={{ maxWidth: 800 }}>
+    <PageShell width="narrow">
       <PageHeader
         title={t("evaluation.createTitle")}
         subtitle={t("evaluation.subtitle")}
@@ -201,7 +213,7 @@ export function CreateEmployeeEvaluationPage() {
                     value={field.value || ""}
                     onChange={(e) => field.onChange(Number(e.target.value))}
                   >
-                    <MenuItem value={0}>{t("evaluation.period")}</MenuItem>
+                    <MenuItem value={0}>{t("evaluation.selectPeriod")}</MenuItem>
                     {periods.map((p) => (
                       <MenuItem key={p.id} value={p.id}>
                         {p.name}
@@ -243,10 +255,10 @@ export function CreateEmployeeEvaluationPage() {
           </Box>
         </SectionCard>
 
-        {selectedTemplate && items.length > 0 && (
+        {selectedTemplate && selectedTemplate.criteria.length > 0 && (
           <SectionCard sx={{ mb: 3 }} title={t("evaluation.items")}>
-            <TableContainer>
-              <Table size="small">
+            <TableRegion label={t("evaluation.items")}>
+              <Table size="small" aria-label={t("evaluation.items")}>
                 <TableHead>
                   <TableRow>
                     <TableCell>{t("evaluation.criterion")}</TableCell>
@@ -261,7 +273,12 @@ export function CreateEmployeeEvaluationPage() {
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {selectedTemplate.criteria.map((criterion, index) => {
+                  {selectedTemplate.criteria.map((criterion) => {
+                    const isManual =
+                      criterion.source === EvaluationCriterionSource.Manual;
+                    const itemIndex = items.findIndex(
+                      (i) => i.criterionId === criterion.id,
+                    );
                     return (
                       <TableRow key={criterion.id}>
                         <TableCell>
@@ -273,6 +290,19 @@ export function CreateEmployeeEvaluationPage() {
                               {criterion.description}
                             </Typography>
                           )}
+                          <Box sx={{ mt: 0.5 }}>
+                            <Chip
+                              size="small"
+                              label={
+                                isManual
+                                  ? t("evaluation.criterion")
+                                  : t("evaluation.autoCalculated")
+                              }
+                              color={isManual ? "default" : "info"}
+                              variant="outlined"
+                              sx={{ fontSize: "0.7rem", height: 20 }}
+                            />
+                          </Box>
                         </TableCell>
                         <TableCell align="right">
                           <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums" }}>
@@ -285,49 +315,66 @@ export function CreateEmployeeEvaluationPage() {
                           </Typography>
                         </TableCell>
                         <TableCell align="right">
-                          <Controller
-                            name={`items.${index}.score`}
-                            control={control}
-                            render={({ field }) => (
-                              <TextField
-                                {...field}
-                                type="number"
-                                size="small"
-                                value={field.value ?? 0}
-                                onChange={(e) => field.onChange(Number(e.target.value))}
-                                inputProps={{
-                                  min: 0,
-                                  max: criterion.maxScore,
-                                  step: 0.5,
-                                }}
-                                sx={{ width: 100 }}
-                              />
-                            )}
-                          />
+                          {isManual && itemIndex >= 0 ? (
+                            <Controller
+                              name={`items.${itemIndex}.score`}
+                              control={control}
+                              render={({ field }) => (
+                                <TextField
+                                  {...field}
+                                  type="number"
+                                  size="small"
+                                  value={field.value ?? 0}
+                                  onChange={(e) => field.onChange(Number(e.target.value))}
+                                  slotProps={{
+                                    htmlInput: {
+                                      min: 0,
+                                      max: criterion.maxScore,
+                                      step: 0.5,
+                                    },
+                                  }}
+                                  sx={{ width: 100 }}
+                                />
+                              )}
+                            />
+                          ) : (
+                            <Typography
+                              variant="body2"
+                              sx={{ color: "text.secondary", fontVariantNumeric: "tabular-nums" }}
+                            >
+                              —
+                            </Typography>
+                          )}
                         </TableCell>
                         <TableCell>
-                          <Controller
-                            name={`items.${index}.notes`}
-                            control={control}
-                            render={({ field }) => (
-                              <TextField
-                                {...field}
-                                size="small"
-                                value={field.value ?? ""}
-                                placeholder={t("evaluation.notes")}
-                                sx={{ width: "100%" }}
-                              />
-                            )}
-                          />
+                          {isManual && itemIndex >= 0 ? (
+                            <Controller
+                              name={`items.${itemIndex}.notes`}
+                              control={control}
+                              render={({ field }) => (
+                                <TextField
+                                  {...field}
+                                  size="small"
+                                  value={field.value ?? ""}
+                                  placeholder={t("evaluation.notes")}
+                                  sx={{ width: "100%" }}
+                                />
+                              )}
+                            />
+                          ) : (
+                            <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                              —
+                            </Typography>
+                          )}
                         </TableCell>
                       </TableRow>
                     );
                   })}
                 </TableBody>
               </Table>
-            </TableContainer>
+            </TableRegion>
             {errors.items && (
-              <FormHelperText error sx={{ ml: 3 }}>
+              <FormHelperText error sx={{ ms: 3 }}>
                 {errors.items.message}
               </FormHelperText>
             )}
@@ -338,7 +385,7 @@ export function CreateEmployeeEvaluationPage() {
           <Button
             variant="outlined"
             onClick={() => void navigate("/employee-evaluations")}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
+            sx={{ color: "text.secondary" }}
           >
             {t("common.cancel")}
           </Button>
@@ -356,6 +403,6 @@ export function CreateEmployeeEvaluationPage() {
           </Button>
         </Box>
       </form>
-    </Box>
+    </PageShell>
   );
 }

@@ -2,6 +2,7 @@ import {
   Box,
   Dialog,
   DialogContent,
+  DialogTitle,
   Divider,
   InputAdornment,
   List,
@@ -13,10 +14,13 @@ import {
   useMediaQuery,
   useTheme,
 } from "@mui/material";
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 
+import { hasAllPermissions, permissions } from "../../authorization";
 import { useTranslation } from "../../i18n";
+import { primitives } from "../../theme/tokens";
+import { useAuthStore } from "../../../features/auth/store/authStore";
 
 interface CommandItem {
   id: string;
@@ -24,6 +28,7 @@ interface CommandItem {
   path: string;
   section: string;
   icon: React.ReactNode;
+  permission?: readonly string[];
 }
 
 interface CommandPaletteProps {
@@ -46,9 +51,30 @@ export function CommandPalette({
   const { t } = useTranslation();
   const theme = useTheme();
   const navigate = useNavigate();
+  const { currentUser } = useAuthStore();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+
+  const handleInputRef = useCallback(
+    (node: HTMLInputElement | null) => {
+      inputRef.current = node;
+      node?.focus();
+    },
+    [],
+  );
+
+  const instanceId = useId().replace(/[^\w-]/g, "");
+  const titleId = `command-palette-title-${instanceId}`;
+  const listboxId = `command-palette-listbox-${instanceId}`;
+  const getOptionId = (id: string) =>
+    `command-palette-option-${instanceId}-${id}`;
+
+  useEffect(() => {
+    if (open) {
+      inputRef.current?.focus();
+    }
+  }, [open]);
 
   const items: CommandItem[] = useMemo(
     () => [
@@ -65,6 +91,7 @@ export function CommandPalette({
         path: "/employees",
         section: t("navSections.organization"),
         icon: "👥",
+        permission: [permissions.employee.view],
       },
       {
         id: "employee-documents",
@@ -72,6 +99,10 @@ export function CommandPalette({
         path: "/employees",
         section: t("navSections.documents"),
         icon: "📄",
+        permission: [
+          permissions.employeeDocuments.view,
+          permissions.employee.view,
+        ],
       },
       {
         id: "deleted-employees",
@@ -79,6 +110,7 @@ export function CommandPalette({
         path: "/employees/deleted",
         section: t("navSections.organization"),
         icon: "🗑",
+        permission: [permissions.employee.delete],
       },
       {
         id: "create-employee",
@@ -86,13 +118,39 @@ export function CommandPalette({
         path: "/employees/new",
         section: t("navSections.organization"),
         icon: "➕",
+        permission: [permissions.employee.create],
+      },
+      {
+        id: "evaluation-overview",
+        label: t("navigation.evaluationOverview"),
+        path: "/employee-evaluations/overview",
+        section: t("navSections.evaluation"),
+        icon: "📈",
+        permission: [permissions.employeeEvaluation.view],
+      },
+      {
+        id: "employee-evaluations",
+        label: t("navigation.employeeEvaluations"),
+        path: "/employee-evaluations",
+        section: t("navSections.evaluation"),
+        icon: "📋",
+        permission: [permissions.employeeEvaluation.view],
       },
     ],
     [t],
   );
 
   const filtered = useMemo(() => {
+    const userPermissions = currentUser?.permissions;
+
     return items.filter((item) => {
+      if (
+        item.permission &&
+        !hasAllPermissions(userPermissions, item.permission)
+      ) {
+        return false;
+      }
+
       if (!query) return true;
       const q = query.toLowerCase();
       return (
@@ -100,7 +158,7 @@ export function CommandPalette({
         item.section.toLowerCase().includes(q)
       );
     });
-  }, [items, query]);
+  }, [items, query, currentUser?.permissions]);
 
   const grouped = useMemo(() => {
     return filtered.reduce<Record<string, CommandItem[]>>((acc, item) => {
@@ -111,6 +169,7 @@ export function CommandPalette({
   }, [filtered]);
 
   const flatItems = filtered;
+  const activeItem = flatItems[selectedIndex];
 
   const handleSelect = useCallback(
     (path: string) => {
@@ -163,6 +222,7 @@ export function CommandPalette({
   return (
     <Dialog
       open={open}
+      aria-labelledby={titleId}
       onClose={onClose}
       maxWidth="sm"
       fullWidth
@@ -173,20 +233,50 @@ export function CommandPalette({
             borderRadius: isMobile ? 0 : 3,
             maxHeight: isMobile ? "100%" : 480,
             overflow: "hidden",
-            border: `1px solid ${theme.palette.divider}`,
+            border: `1px solid ${
+              theme.palette.mode === "dark"
+                ? primitives.slate[500]
+                : theme.palette.divider
+            }`,
           },
         },
       }}
     >
+      <DialogTitle
+        id={titleId}
+        sx={{
+          position: "absolute",
+          width: 1,
+          height: 1,
+          p: 0,
+          m: -1,
+          overflow: "hidden",
+          clipPath: "inset(50%)",
+          whiteSpace: "nowrap",
+          border: 0,
+        }}
+      >
+        {t("commandPalette.title")}
+      </DialogTitle>
       <Box sx={{ p: 2, pb: 0 }}>
         <TextField
-          inputRef={inputRef}
+          inputRef={handleInputRef}
           fullWidth
           placeholder={t("commandPalette.placeholder")}
           value={query}
           onChange={handleQueryChange}
           onKeyDown={handleKeyDown}
           slotProps={{
+            htmlInput: {
+              "data-command-palette-input": "",
+              role: "combobox",
+              "aria-expanded": open,
+              "aria-controls": flatItems.length > 0 ? listboxId : undefined,
+              "aria-activedescendant": activeItem
+                ? getOptionId(activeItem.id)
+                : undefined,
+              "aria-autocomplete": "list",
+            },
             input: {
               startAdornment: (
                 <InputAdornment position="start">
@@ -224,9 +314,15 @@ export function CommandPalette({
             </Typography>
           </Box>
         ) : (
-          <List dense disablePadding>
+          <List
+            dense
+            disablePadding
+            role="listbox"
+            id={listboxId}
+            aria-label={t("commandPalette.title")}
+          >
             {Object.entries(grouped).map(([section, sectionItems]) => (
-              <Box key={section}>
+              <Box key={section} role="group" aria-label={section}>
                 {section && (
                   <Typography
                     variant="overline"
@@ -246,6 +342,9 @@ export function CommandPalette({
                   return (
                     <ListItemButton
                       key={item.id}
+                      id={getOptionId(item.id)}
+                      role="option"
+                      aria-selected={globalIndex === selectedIndex}
                       data-command-item
                       selected={globalIndex === selectedIndex}
                       onClick={() => handleSelect(item.path)}

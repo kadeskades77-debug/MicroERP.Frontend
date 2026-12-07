@@ -2,10 +2,7 @@ import type {
   ApplicationStatus,
   ScreeningResult,
 } from "./recruitment.enums";
-import type {
-  PageFilter,
-  RecruitmentPagedResult,
-} from "./recruitmentQuery.types";
+import type { PageFilter } from "./recruitmentQuery.types";
 
 export interface JobApplicationListDto {
   id: number;
@@ -45,16 +42,8 @@ export interface CreateJobApplicationDto {
   coverLetter?: string | null;
 }
 
-export interface UpdateJobApplicationDto {
-  coverLetter?: string | null;
-}
-
 export interface ScreeningDto {
   screeningNotes?: string | null;
-}
-
-export interface ChangeApplicationStatusDto {
-  newStatus: ApplicationStatus;
 }
 
 export interface RejectJobApplicationDto {
@@ -67,6 +56,3 @@ export interface JobApplicationFilterDto extends PageFilter {
   candidateId?: number | null;
   status?: ApplicationStatus | null;
 }
-
-export type JobApplicationPagedResult =
-  RecruitmentPagedResult<JobApplicationListDto>;

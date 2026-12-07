@@ -10,7 +10,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 
 import { useTranslation } from "../../../app/i18n";
@@ -37,6 +37,8 @@ export function EditDeviceEmployeeIdDialog({
   const { showError, showSuccess } = useSnackbar();
   const updateMapping = useUpdateEmployeeAttendanceDevice();
   const [serverError, setServerError] = useState("");
+  const titleId = useId();
+  const descriptionId = useId();
 
   const schema = useMemo(() => editDeviceEmployeeIdSchema(t), [t]);
 
@@ -101,12 +103,23 @@ export function EditDeviceEmployeeIdDialog({
   }
 
   return (
-    <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ fontWeight: 600 }}>
+    <Dialog
+      open={open}
+      onClose={handleClose}
+      maxWidth="sm"
+      fullWidth
+      aria-labelledby={titleId}
+      aria-describedby={descriptionId}
+    >
+      <DialogTitle id={titleId} sx={{ fontWeight: 600 }}>
         {t("attendance.deviceEmployee.editTitle")}
       </DialogTitle>
       <DialogContent>
-        <Typography variant="body2" sx={{ mb: 2, color: "text.secondary" }}>
+        <Typography
+          id={descriptionId}
+          variant="body2"
+          sx={{ mb: 2, color: "text.secondary" }}
+        >
           {t("attendance.deviceEmployee.editDescription")}
         </Typography>
 

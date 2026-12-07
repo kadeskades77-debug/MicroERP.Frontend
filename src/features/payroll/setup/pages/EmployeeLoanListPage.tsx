@@ -1,3 +1,4 @@
+import Add from "@mui/icons-material/Add";
 import {
   Box,
   Button,
@@ -11,26 +12,31 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
-  TextField,
   Typography,
   useMediaQuery,
   useTheme,
 } from "@mui/material";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { hasPermission, permissions } from "../../../../app/authorization";
-import { useTranslation } from "../../../../app/i18n";
+import { formatNumber, useTranslation } from "../../../../app/i18n";
+import { getApiErrorMessage } from "../../../../services/api/apiError";
 import { useAuthStore } from "../../../auth/store/authStore";
 import {
+  AccessDenied,
   EmptyState,
+  FilterBar,
   LoadingSkeleton,
   PageError,
   PageHeader,
+  PageShell,
+  SearchField,
+  TableRegion,
 } from "../../../../components";
+import { rowKeyboardProps } from "../../../../components/tableRowKeyboard";
 import { useEmployeeLoans } from "../hooks/useEmployeeLoans";
 import { LoanStatus } from "../types/employeeLoan.types";
 
@@ -53,6 +59,7 @@ export function EmployeeLoanListPage() {
   const navigate = useNavigate();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
+  const tableTitleId = useId();
   const { currentUser } = useAuthStore();
 
   const [searchText, setSearchText] = useState("");
@@ -60,25 +67,50 @@ export function EmployeeLoanListPage() {
   const [page, setPage] = useState(1);
   const pageSize = 10;
 
-  const { data, isLoading, isError, error } = useEmployeeLoans({
-    search: searchText || undefined,
-    status: statusFilter ? (Number(statusFilter) as LoanStatus) : undefined,
-    pageNumber: page,
-    pageSize,
-  });
-
+  const canView = hasPermission(
+    currentUser?.permissions,
+    permissions.payrollLoan.view,
+  );
   const canCreate = hasPermission(
     currentUser?.permissions,
     permissions.payrollLoan.create,
+  );
+
+  const { data, isLoading, isError, error } = useEmployeeLoans(
+    {
+      search: searchText || undefined,
+      status: statusFilter ? (Number(statusFilter) as LoanStatus) : undefined,
+      pageNumber: page,
+      pageSize,
+    },
+    canView,
   );
 
   const loans = data?.data?.items ?? [];
   const totalCount = data?.data?.totalCount ?? 0;
   const totalPages = data?.data?.totalPages ?? 1;
 
+  if (!canView) {
+    return (
+      <PageShell>
+        <PageHeader
+          titleId={tableTitleId}
+          title={t("loan.title")}
+          subtitle={t("loan.subtitle")}
+          breadcrumbs={[
+            { label: t("common.home"), to: "/dashboard" },
+            { label: t("loan.title") },
+          ]}
+        />
+        <AccessDenied />
+      </PageShell>
+    );
+  }
+
   return (
-    <Box sx={{ maxWidth: 1400 }}>
+    <PageShell>
       <PageHeader
+        titleId={tableTitleId}
         title={t("loan.title")}
         subtitle={t("loan.subtitle")}
         breadcrumbs={[
@@ -90,7 +122,7 @@ export function EmployeeLoanListPage() {
             <Button
               variant="contained"
               onClick={() => navigate("/payroll/loans/new")}
-              startIcon={<Box component="span" sx={{ fontSize: "1.1em" }}>+</Box>}
+              startIcon={<Add />}
             >
               {t("loan.create")}
             </Button>
@@ -106,30 +138,14 @@ export function EmployeeLoanListPage() {
           borderRadius: 3,
         }}
       >
-        <Box
-          sx={{
-            display: "flex",
-            gap: 1.5,
-            p: 2.5,
-            borderBottom: 1,
-            borderColor: "divider",
-            flexWrap: "wrap",
-          }}
-        >
-          <TextField
-            size="small"
-            placeholder={t("loan.searchPlaceholder")}
+        <FilterBar label={t("loan.title")}>
+          <SearchField
             value={searchText}
-            onChange={(e) => {
-              setSearchText(e.target.value);
+            onChange={(value) => {
+              setSearchText(value);
               setPage(1);
             }}
-            sx={{
-              minWidth: { xs: "100%", sm: 280 },
-              "& .MuiOutlinedInput-root": {
-                backgroundColor: "background.default",
-              },
-            }}
+            placeholder={t("loan.searchPlaceholder")}
           />
           <FormControl size="small" sx={{ minWidth: 140 }}>
             <InputLabel>{t("loan.filterStatus")}</InputLabel>
@@ -149,13 +165,13 @@ export function EmployeeLoanListPage() {
               <MenuItem value="4">{t("loan.statusCancelled")}</MenuItem>
             </Select>
           </FormControl>
-        </Box>
+        </FilterBar>
 
         {isLoading && <LoadingSkeleton rows={5} columns={6} />}
 
         {isError && (
           <Box sx={{ p: 3 }}>
-            <PageError message={error?.message ?? t("loan.loadError")} />
+            <PageError message={getApiErrorMessage(error, t("loan.loadError"))} />
           </Box>
         )}
 
@@ -178,7 +194,7 @@ export function EmployeeLoanListPage() {
 
         {!isLoading && !isError && loans.length > 0 && (
           <>
-            <TableContainer sx={{ overflowX: "auto" }}>
+            <TableRegion labelId={tableTitleId}>
               <Table
                 size={isMobile ? "small" : "medium"}
                 sx={{ minWidth: { xs: 600, sm: 900 } }}
@@ -206,6 +222,7 @@ export function EmployeeLoanListPage() {
                       key={loan.id}
                       hover
                       sx={{ cursor: "pointer" }}
+                      {...rowKeyboardProps(() => navigate(`/payroll/loans/${loan.id}`))}
                       onClick={() => navigate(`/payroll/loans/${loan.id}`)}
                     >
                       <TableCell>
@@ -222,7 +239,7 @@ export function EmployeeLoanListPage() {
                             variant="body2"
                             sx={{ fontVariantNumeric: "tabular-nums" }}
                           >
-                            {loan.totalAmount.toLocaleString()}
+                            {formatNumber(loan.totalAmount)}
                           </Typography>
                         </TableCell>
                       )}
@@ -231,7 +248,7 @@ export function EmployeeLoanListPage() {
                           variant="body2"
                           sx={{ fontVariantNumeric: "tabular-nums" }}
                         >
-                          {loan.remainingAmount.toLocaleString()}
+                          {formatNumber(loan.remainingAmount)}
                         </Typography>
                       </TableCell>
                       {!isMobile && (
@@ -243,8 +260,16 @@ export function EmployeeLoanListPage() {
                       )}
                       <TableCell>
                         <Chip
-                          label={t(STATUS_LABELS[loan.status] ?? "")}
-                          color={STATUS_COLORS[loan.status] ?? "default"}
+                          label={t(
+                            (loan.status != null
+                              ? STATUS_LABELS[loan.status]
+                              : undefined) ?? "loan.statusUnknown",
+                          )}
+                          color={
+                            loan.status != null
+                              ? STATUS_COLORS[loan.status] ?? "default"
+                              : "default"
+                          }
                           size="small"
                           variant="outlined"
                         />
@@ -265,7 +290,7 @@ export function EmployeeLoanListPage() {
                   ))}
                 </TableBody>
               </Table>
-            </TableContainer>
+            </TableRegion>
 
             {totalPages > 1 && (
               <Box sx={{ display: "flex", justifyContent: "center", p: 2 }}>
@@ -292,11 +317,11 @@ export function EmployeeLoanListPage() {
               <Typography variant="body2" sx={{ color: "text.secondary" }}>
                 {t("loan.showing")} {loans.length} {t("loan.of")} {totalCount}{" "}
                 {t("loan.records")}
-              </Typography>
-            </Box>
-          </>
+          </Typography>
+        </Box>
+      </>
         )}
       </Card>
-    </Box>
+    </PageShell>
   );
 }

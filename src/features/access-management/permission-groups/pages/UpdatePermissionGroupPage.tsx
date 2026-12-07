@@ -1,6 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
-  Alert,
   Box,
   Button,
   CircularProgress,
@@ -15,7 +14,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { hasPermission, permissions } from "../../../../app/authorization";
 import { useTranslation } from "../../../../app/i18n";
 import { useSnackbar } from "../../../../app/providers/SnackbarContext";
-import { PageError, PageHeader, PageLoading, SectionCard } from "../../../../components";
+import { AccessDenied, FormError, PageError, PageHeader, PageLoading, PageShell, SectionCard } from "../../../../components";
 import { useAuthStore } from "../../../auth/store/authStore";
 import { usePermissionGroup } from "../hooks/usePermissionGroup";
 import { useUpdatePermissionGroup } from "../hooks/useUpdatePermissionGroup";
@@ -98,7 +97,7 @@ export function UpdatePermissionGroupPage() {
 
   if (group.isSystem) {
     return (
-      <Box sx={{ maxWidth: 900 }}>
+      <PageShell width="form">
         <PageHeader
           title={t("permissionGroups.editPermissionGroup")}
           subtitle={t("permissionGroups.editPermissionGroupSubtitle")}
@@ -122,13 +121,13 @@ export function UpdatePermissionGroupPage() {
             </Button>
           </Box>
         </SectionCard>
-      </Box>
+      </PageShell>
     );
   }
 
   if (!canUpdate) {
     return (
-      <Box sx={{ maxWidth: 900 }}>
+      <PageShell width="form">
         <PageHeader
           title={t("permissionGroups.editPermissionGroup")}
           subtitle={t("permissionGroups.editPermissionGroupSubtitle")}
@@ -140,27 +139,19 @@ export function UpdatePermissionGroupPage() {
           ]}
         />
         <SectionCard>
-          <Box sx={{ py: 6, textAlign: "center" }}>
-            <Typography variant="h6" sx={{ color: "text.secondary", mb: 1 }}>
-              {t("employee.accessDenied")}
-            </Typography>
-            <Typography variant="body2" sx={{ color: "text.secondary", mb: 3 }}>
-              {t("permissionGroups.noPermissionToUpdate")}
-            </Typography>
-            <Button
+          <AccessDenied action={<Button
               variant="contained"
               onClick={() => navigate(`/admin/permission-groups/${groupId}`)}
             >
               {t("employee.back")}
-            </Button>
-          </Box>
+            </Button>} />
         </SectionCard>
-      </Box>
+      </PageShell>
     );
   }
 
   return (
-    <Box sx={{ maxWidth: 900 }}>
+    <PageShell width="form">
       <PageHeader
         title={t("permissionGroups.editPermissionGroup")}
         subtitle={t("permissionGroups.editPermissionGroupSubtitle")}
@@ -175,7 +166,7 @@ export function UpdatePermissionGroupPage() {
             variant="outlined"
             onClick={() => navigate(`/admin/permission-groups/${groupId}`)}
             disabled={isSubmitting}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
+            sx={{ color: "text.secondary" }}
           >
             {t("common.cancel")}
           </Button>
@@ -183,11 +174,7 @@ export function UpdatePermissionGroupPage() {
       />
 
       <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate>
-        {serverError && (
-          <Alert severity="error" sx={{ mb: 3, borderRadius: 2 }}>
-            {serverError}
-          </Alert>
-        )}
+        {serverError && <FormError message={serverError} />}
 
         <SectionCard title={t("permissionGroups.groupInformation")} sx={{ mb: 3 }}>
           <Grid container spacing={3}>
@@ -238,7 +225,7 @@ export function UpdatePermissionGroupPage() {
             variant="outlined"
             onClick={() => navigate(`/admin/permission-groups/${groupId}`)}
             disabled={isSubmitting}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
+            sx={{ color: "text.secondary" }}
           >
             {t("common.cancel")}
           </Button>
@@ -256,6 +243,6 @@ export function UpdatePermissionGroupPage() {
           </Button>
         </Box>
       </Box>
-    </Box>
+    </PageShell>
   );
 }

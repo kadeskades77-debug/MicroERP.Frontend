@@ -134,10 +134,3 @@ export async function getDepartmentLookup(): Promise<ApiResult<LookupDto[]>> {
   );
   return response.data;
 }
-
-export async function getEmployeeLookup(): Promise<ApiResult<LookupDto[]>> {
-  const response = await apiClient.get<ApiResult<LookupDto[]>>(
-    "/Employee/lookup",
-  );
-  return response.data;
-}

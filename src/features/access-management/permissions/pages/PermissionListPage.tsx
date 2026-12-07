@@ -7,10 +7,8 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
-  TextField,
   Tooltip,
   Typography,
   useMediaQuery,
@@ -22,12 +20,8 @@ import { useNavigate } from "react-router-dom";
 import { hasPermission, permissions } from "../../../../app/authorization";
 import { useTranslation } from "../../../../app/i18n";
 import { useAuthStore } from "../../../auth/store/authStore";
-import {
-  EmptyState,
-  LoadingSkeleton,
-  PageError,
-  PageHeader,
-} from "../../../../components";
+import { AccessDenied, EmptyState, FilterBar, LoadingSkeleton, PageError, PageHeader, PageShell, SearchField, TableRegion } from "../../../../components";
+import { rowKeyboardProps } from "../../../../components/tableRowKeyboard";
 import { usePermissions } from "../hooks/usePermissions";
 
 const PAGE_SIZE = 20;
@@ -51,9 +45,8 @@ export function PermissionListPage() {
     permissions.rolePermission.permissionView,
   );
 
-  const allPermissions = data?.data ?? [];
-
   const filteredPermissions = useMemo(() => {
+    const allPermissions = data?.data ?? [];
     if (!searchText.trim()) return allPermissions;
     const q = searchText.toLowerCase();
     return allPermissions.filter(
@@ -62,7 +55,7 @@ export function PermissionListPage() {
         p.key.toLowerCase().includes(q) ||
         (p.description?.toLowerCase().includes(q) ?? false),
     );
-  }, [allPermissions, searchText]);
+  }, [data, searchText]);
 
   const totalPages = Math.max(
     1,
@@ -81,7 +74,7 @@ export function PermissionListPage() {
 
   if (!canView) {
     return (
-      <Box sx={{ maxWidth: 1400 }}>
+      <PageShell>
         <PageHeader
           title={t("permissions.title")}
           subtitle={t("permissions.subtitle")}
@@ -94,21 +87,14 @@ export function PermissionListPage() {
           elevation={0}
           sx={{ border: 1, borderColor: "divider", borderRadius: 3 }}
         >
-          <Box sx={{ py: 8, textAlign: "center" }}>
-            <Typography variant="h6" sx={{ color: "text.secondary", mb: 1 }}>
-              {t("employee.accessDenied")}
-            </Typography>
-            <Typography variant="body2" sx={{ color: "text.secondary" }}>
-              {t("permissions.noPermission")}
-            </Typography>
-          </Box>
+          <AccessDenied />
         </Card>
-      </Box>
+      </PageShell>
     );
   }
 
   return (
-    <Box sx={{ maxWidth: 1400 }}>
+    <PageShell>
       <PageHeader
         title={t("permissions.title")}
         subtitle={t("permissions.subtitle")}
@@ -126,29 +112,13 @@ export function PermissionListPage() {
           borderRadius: 3,
         }}
       >
-        <Box
-          sx={{
-            display: "flex",
-            gap: 1.5,
-            p: 2.5,
-            borderBottom: 1,
-            borderColor: "divider",
-            flexWrap: "wrap",
-          }}
-        >
-          <TextField
-            size="small"
+        <FilterBar>
+          <SearchField
             placeholder={t("permissions.searchPlaceholder")}
             value={searchText}
-            onChange={(e) => handleSearchChange(e.target.value)}
-            sx={{
-              minWidth: { xs: "100%", sm: 280 },
-              "& .MuiOutlinedInput-root": {
-                backgroundColor: "background.default",
-              },
-            }}
+            onChange={handleSearchChange}
           />
-        </Box>
+        </FilterBar>
 
         {isLoading && <LoadingSkeleton rows={5} columns={5} />}
 
@@ -169,7 +139,7 @@ export function PermissionListPage() {
 
         {!isLoading && !isError && filteredPermissions.length > 0 && (
           <>
-            <TableContainer sx={{ overflowX: "auto" }}>
+            <TableRegion label={t("permissions.title")}>
               <Table
                 size={isMobile ? "small" : "medium"}
                 sx={{ minWidth: { xs: 540, sm: 700 } }}
@@ -206,6 +176,9 @@ export function PermissionListPage() {
                           backgroundColor: "action.hover",
                         },
                       }}
+                      {...rowKeyboardProps(() =>
+                        navigate(`/admin/permissions/${perm.id}`),
+                      )}
                       onClick={() =>
                         navigate(`/admin/permissions/${perm.id}`)
                       }
@@ -265,7 +238,7 @@ export function PermissionListPage() {
                   ))}
                 </TableBody>
               </Table>
-            </TableContainer>
+            </TableRegion>
 
             {totalPages > 1 && (
               <Box
@@ -289,6 +262,6 @@ export function PermissionListPage() {
           </>
         )}
       </Card>
-    </Box>
+    </PageShell>
   );
 }

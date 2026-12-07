@@ -4,10 +4,10 @@ import { getBankTransferReport } from "../api/payrollApi";
 import { payrollKeys } from "../query-keys";
 import type { BankTransferReportFilterDto } from "../types/payroll.types";
 
-export function useBankTransferReport(filter: BankTransferReportFilterDto) {
+export function useBankTransferReport(filter: BankTransferReportFilterDto, enabled = true) {
   return useQuery({
     queryKey: payrollKeys.bankTransferReport(filter),
     queryFn: () => getBankTransferReport(filter),
-    enabled: filter.payrollPeriodId > 0,
+    enabled: enabled && filter.payrollPeriodId > 0,
   });
 }

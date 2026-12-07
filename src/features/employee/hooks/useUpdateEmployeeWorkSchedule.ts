@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { workScheduleKeys } from "../../work-schedule/query-keys";
 import { updateEmployeeWorkSchedule } from "../api/employeeApi";
 import { employeeKeys } from "../query-keys";
 
@@ -20,6 +21,9 @@ export function useUpdateEmployeeWorkSchedule() {
       });
       void queryClient.invalidateQueries({
         queryKey: employeeKeys.lists(),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: workScheduleKeys.all,
       });
     },
   });

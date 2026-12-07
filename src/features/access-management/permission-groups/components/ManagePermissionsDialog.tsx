@@ -12,6 +12,7 @@ import {
 } from "@mui/material";
 import { useMemo, useState } from "react";
 
+import { isProtectedSuperAdminPermissionKey } from "../../../../app/authorization";
 import { useTranslation } from "../../../../app/i18n";
 import { useSnackbar } from "../../../../app/providers/SnackbarContext";
 import { useAvailablePermissions } from "../hooks/useAvailablePermissions";
@@ -49,7 +50,9 @@ export function ManagePermissionsDialog({
   const [currentSearch, setCurrentSearch] = useState("");
 
   const availablePermissions = useMemo(() => {
-    const perms = availableData?.data ?? [];
+    const perms = (availableData?.data ?? []).filter(
+      (p) => !isProtectedSuperAdminPermissionKey(p.key),
+    );
     if (!availableSearch.trim()) return perms;
     const q = availableSearch.toLowerCase();
     return perms.filter(
@@ -59,11 +62,19 @@ export function ManagePermissionsDialog({
     );
   }, [availableData, availableSearch]);
 
+  const visibleCurrentKeys = useMemo(
+    () =>
+      currentPermissionKeys.filter(
+        (key) => !isProtectedSuperAdminPermissionKey(key),
+      ),
+    [currentPermissionKeys],
+  );
+
   const filteredCurrentKeys = useMemo(() => {
-    if (!currentSearch.trim()) return currentPermissionKeys;
+    if (!currentSearch.trim()) return visibleCurrentKeys;
     const q = currentSearch.toLowerCase();
-    return currentPermissionKeys.filter((k) => k.toLowerCase().includes(q));
-  }, [currentPermissionKeys, currentSearch]);
+    return visibleCurrentKeys.filter((k) => k.toLowerCase().includes(q));
+  }, [visibleCurrentKeys, currentSearch]);
 
   function handleToggleAdd(key: string) {
     setSelectedToAdd((prev) =>
@@ -141,7 +152,7 @@ export function ManagePermissionsDialog({
           <Box sx={{ display: "flex", gap: 3, flexDirection: { xs: "column", md: "row" } }}>
             <Box sx={{ flex: 1, minWidth: 0 }}>
               <Typography variant="caption" sx={{ fontWeight: 600, color: "text.secondary", display: "block", mb: 1 }}>
-                {t("permissionGroups.currentPermissions")} ({currentPermissionKeys.length})
+                {t("permissionGroups.currentPermissions")} ({visibleCurrentKeys.length})
               </Typography>
               <TextField
                 size="small"

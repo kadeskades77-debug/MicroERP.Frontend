@@ -9,7 +9,7 @@ import {
   DialogTitle,
   TextField,
 } from "@mui/material";
-import { useMemo } from "react";
+import { useId, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
@@ -48,6 +48,8 @@ export function RecruitmentReasonDialog({
   onCancel,
 }: RecruitmentReasonDialogProps) {
   const { t } = useTranslation();
+  const titleId = useId();
+  const descriptionId = useId();
 
   const schema = useMemo(() => {
     if (required) {
@@ -90,13 +92,22 @@ export function RecruitmentReasonDialog({
   }
 
   return (
-    <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ fontWeight: 600, fontSize: "1.125rem" }}>
+    <Dialog
+      open={open}
+      onClose={handleClose}
+      maxWidth="sm"
+      fullWidth
+      aria-labelledby={titleId}
+      aria-describedby={message ? descriptionId : undefined}
+    >
+      <DialogTitle id={titleId} sx={{ fontWeight: 600, fontSize: "1.125rem" }}>
         {title}
       </DialogTitle>
       <DialogContent>
         {message && (
-          <DialogContentText sx={{ mb: 2 }}>{message}</DialogContentText>
+          <DialogContentText id={descriptionId} sx={{ mb: 2 }}>
+            {message}
+          </DialogContentText>
         )}
         {serverError && (
           <DialogContentText

@@ -13,6 +13,7 @@ import {
   PageError,
   PageHeader,
   PageLoading,
+  PageShell,
   SectionCard,
 } from "../../../../components";
 import { usePermission } from "../hooks/usePermission";
@@ -44,7 +45,7 @@ export function PermissionDetailPage() {
   }
 
   return (
-    <Box sx={{ maxWidth: 1000 }}>
+    <PageShell width="detail">
       <PageHeader
         title={permission.name}
         subtitle={permission.description ?? undefined}
@@ -58,7 +59,7 @@ export function PermissionDetailPage() {
             <Button
               variant="outlined"
               onClick={() => navigate("/admin/permissions")}
-              sx={{ borderColor: "divider", color: "text.secondary" }}
+              sx={{ color: "text.secondary" }}
             >
               {t("employee.back")}
             </Button>
@@ -107,6 +108,6 @@ export function PermissionDetailPage() {
           )}
         </Box>
       </SectionCard>
-    </Box>
+    </PageShell>
   );
 }

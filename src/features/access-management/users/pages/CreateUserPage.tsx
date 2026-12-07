@@ -15,7 +15,7 @@ import { useNavigate } from "react-router-dom";
 import { hasPermission, permissions } from "../../../../app/authorization";
 import { useTranslation } from "../../../../app/i18n";
 import { useSnackbar } from "../../../../app/providers/SnackbarContext";
-import { PageHeader, SectionCard } from "../../../../components";
+import { AccessDenied, FormError, PageHeader, PageShell, SectionCard } from "../../../../components";
 import { useAuthStore } from "../../../auth/store/authStore";
 import { useCreateUser } from "../hooks/useCreateUser";
 import {
@@ -74,7 +74,7 @@ export function CreateUserPage() {
 
   if (!canCreate) {
     return (
-      <Box sx={{ maxWidth: 900 }}>
+      <PageShell width="form">
         <PageHeader
           title={t("users.createUser")}
           subtitle={t("users.createUserSubtitle")}
@@ -85,24 +85,16 @@ export function CreateUserPage() {
           ]}
         />
         <SectionCard>
-          <Box sx={{ py: 6, textAlign: "center" }}>
-            <Typography variant="h6" sx={{ color: "text.secondary", mb: 1 }}>
-              {t("employee.accessDenied")}
-            </Typography>
-            <Typography variant="body2" sx={{ color: "text.secondary", mb: 3 }}>
-              {t("users.noPermissionToCreate")}
-            </Typography>
-            <Button variant="contained" onClick={() => navigate("/admin/users")}>
+          <AccessDenied action={<Button variant="contained" onClick={() => navigate("/admin/users")}>
               {t("employee.back")}
-            </Button>
-          </Box>
+            </Button>} />
         </SectionCard>
-      </Box>
+      </PageShell>
     );
   }
 
   return (
-    <Box sx={{ maxWidth: 900 }}>
+    <PageShell width="form">
       <PageHeader
         title={t("users.createUser")}
         subtitle={t("users.createUserSubtitle")}
@@ -116,7 +108,7 @@ export function CreateUserPage() {
             variant="outlined"
             onClick={() => navigate("/admin/users")}
             disabled={isSubmitting}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
+            sx={{ color: "text.secondary" }}
           >
             {t("common.cancel")}
           </Button>
@@ -124,11 +116,7 @@ export function CreateUserPage() {
       />
 
       <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate>
-        {serverError && (
-          <Alert severity="error" sx={{ mb: 3, borderRadius: 2 }}>
-            {serverError}
-          </Alert>
-        )}
+        {serverError && <FormError message={serverError} />}
 
         {createdPassword && (
           <Alert severity="success" sx={{ mb: 3, borderRadius: 2 }}>
@@ -193,7 +181,7 @@ export function CreateUserPage() {
             variant="outlined"
             onClick={() => navigate("/admin/users")}
             disabled={isSubmitting}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
+            sx={{ color: "text.secondary" }}
           >
             {t("common.cancel")}
           </Button>
@@ -211,6 +199,6 @@ export function CreateUserPage() {
           </Button>
         </Box>
       </Box>
-    </Box>
+    </PageShell>
   );
 }

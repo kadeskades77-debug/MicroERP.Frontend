@@ -1,5 +1,4 @@
 import {
-  Alert,
   Avatar,
   Box,
   Button,
@@ -8,7 +7,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   Tooltip,
@@ -26,13 +24,19 @@ import { useSnackbar } from "../../../app/providers/SnackbarContext";
 import { useAuthStore } from "../../auth/store/authStore";
 import {
   ConfirmDialog,
+  DetailRow,
   EmptyState,
+  LoadingSkeleton,
   PageError,
   PageHeader,
   PageLoading,
+  PageShell,
   SectionCard,
   StatusBadge,
+  TableRegion,
 } from "../../../components";
+import { EmployeeAvatar } from "../../employee/components/EmployeeAvatar";
+import { useEmployees } from "../../employee/hooks/useEmployees";
 import { useDeletePosition } from "../hooks/useDeletePosition";
 import { usePosition } from "../hooks/usePosition";
 import { usePositionEmployees } from "../hooks/usePositionEmployees";
@@ -41,46 +45,11 @@ import { AssignEmployeeToPositionDialog } from "../components/AssignEmployeeToPo
 import {
   getAssignmentTypeLabel,
   getLocalizedName,
+  type EmployeePositionListDto,
 } from "../types/position.types";
+import { employeeKeys } from "../../employee/query-keys";
+import { getApiErrorMessage } from "../../../services/api/apiError";
 import { positionKeys } from "../query-keys";
-
-interface DetailRowProps {
-  label: string;
-  value: string;
-  span?: number;
-}
-
-function DetailRow({ label, value, span = 6 }: DetailRowProps) {
-  return (
-    <Grid size={{ xs: 12, sm: span }}>
-      <Box sx={{ py: 0.5 }}>
-        <Typography
-          variant="caption"
-          sx={{
-            color: "text.secondary",
-            fontWeight: 500,
-            textTransform: "uppercase",
-            letterSpacing: "0.05em",
-            fontSize: "0.6875rem",
-            display: "block",
-            mb: 0.25,
-          }}
-        >
-          {label}
-        </Typography>
-        <Typography
-          variant="body2"
-          sx={{
-            fontWeight: 500,
-            color: "text.primary",
-          }}
-        >
-          {value}
-        </Typography>
-      </Box>
-    </Grid>
-  );
-}
 
 export function PositionDetailPage() {
   const { t, language } = useTranslation();
@@ -93,12 +62,10 @@ export function PositionDetailPage() {
   const positionId = Number(id);
 
   const { data, isLoading, isError, error } = usePosition(positionId);
-  const {
-    data: employeesData,
-    isLoading: employeesLoading,
-    isError: employeesError,
-    error: employeesLoadError,
-  } = usePositionEmployees(positionId);
+  const positionEmployeesQuery = usePositionEmployees(positionId);
+  const fallbackEmployeesQuery = useEmployees(undefined, {
+    enabled: positionEmployeesQuery.isError,
+  });
   const { currentUser } = useAuthStore();
   const deletePosition = useDeletePosition();
   const removePosition = useRemovePosition();
@@ -112,8 +79,39 @@ export function PositionDetailPage() {
   } | null>(null);
 
   const position = data?.data;
-  const employees = employeesData?.data ?? [];
+
+  const canViewEmployees = hasPermission(
+    currentUser?.permissions,
+    permissions.employee.view,
+  );
+
+  const usingEmployeeFallback =
+    positionEmployeesQuery.isError && canViewEmployees;
+
+  const employees: EmployeePositionListDto[] = usingEmployeeFallback
+    ? (fallbackEmployeesQuery.data?.data ?? [])
+        .filter((emp) => emp.positionId === positionId)
+        .map((emp) => ({
+          employeeId: emp.id,
+          employeeName: emp.fullName,
+          positionId,
+          positionName: emp.positionName ?? "",
+          departmentName: emp.departmentName,
+        }))
+    : (positionEmployeesQuery.data?.data ?? []);
+
+  const employeesLoading = usingEmployeeFallback
+    ? fallbackEmployeesQuery.isPending
+    : positionEmployeesQuery.isLoading;
+
+  const employeesError = usingEmployeeFallback
+    ? fallbackEmployeesQuery.isError
+    : positionEmployeesQuery.isError;
+
   const assignedEmployeeIds = employees.map((e) => e.employeeId);
+  const positionNameDisplay = position
+    ? getLocalizedName(position, language)
+    : "";
 
   const canUpdate = hasPermission(
     currentUser?.permissions,
@@ -164,6 +162,9 @@ export function PositionDetailPage() {
             void queryClient.invalidateQueries({
               queryKey: positionKeys.detail(position.id),
             });
+            void queryClient.invalidateQueries({
+              queryKey: employeeKeys.all,
+            });
           } else {
             showError(result.message || t("position.removeEmployeeError"));
           }
@@ -184,11 +185,13 @@ export function PositionDetailPage() {
   }
 
   if (isError || !position) {
-    return <PageError message={error?.message ?? t("position.loadError")} />;
+    return (
+    <PageError message={getApiErrorMessage(error, t("position.loadError"))} />
+  );
   }
 
   return (
-    <Box sx={{ maxWidth: 1000 }}>
+    <PageShell width="detail">
       <PageHeader
         title={getLocalizedName(position, language)}
         subtitle={position.code}
@@ -202,7 +205,7 @@ export function PositionDetailPage() {
             <Button
               variant="outlined"
               onClick={() => navigate("/positions")}
-              sx={{ borderColor: "divider", color: "text.secondary" }}
+              sx={{ color: "text.secondary" }}
             >
               {t("position.back")}
             </Button>
@@ -265,7 +268,10 @@ export function PositionDetailPage() {
                 flexWrap: "wrap",
               }}
             >
-              <Typography variant="h5" sx={{ fontWeight: 700 }}>
+              <Typography
+                variant="h5"
+                sx={{ fontWeight: 700, overflowWrap: "anywhere" }}
+              >
                 {getLocalizedName(position, language)}
               </Typography>
               <StatusBadge
@@ -284,33 +290,44 @@ export function PositionDetailPage() {
         </Box>
 
         <Grid container spacing={3}>
-          <DetailRow label={t("position.code")} value={position.code} />
-          <DetailRow
-            label={t("position.nameEn")}
-            value={position.nameEn}
-          />
-          <DetailRow
-            label={t("position.nameAr")}
-            value={position.nameAr}
-          />
-          <DetailRow
-            label={t("position.assignmentType")}
-            value={getAssignmentTypeLabel(position.assignmentType, t)}
-          />
-          <DetailRow
-            label={t("position.status")}
-            value={
-              position.isActive
-                ? t("position.active")
-                : t("position.inactive")
-            }
-          />
-          {position.description && (
+          <Grid size={{ xs: 12, sm: 6 }}>
+            <DetailRow label={t("position.code")} value={position.code} />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6 }}>
             <DetailRow
-              label={t("position.description")}
-              value={position.description}
-              span={12}
+              label={t("position.nameEn")}
+              value={position.nameEn}
             />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6 }}>
+            <DetailRow
+              label={t("position.nameAr")}
+              value={position.nameAr}
+            />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6 }}>
+            <DetailRow
+              label={t("position.assignmentType")}
+              value={getAssignmentTypeLabel(position.assignmentType, t)}
+            />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6 }}>
+            <DetailRow
+              label={t("position.status")}
+              value={
+                position.isActive
+                  ? t("position.active")
+                  : t("position.inactive")
+              }
+            />
+          </Grid>
+          {position.description && (
+            <Grid size={12}>
+              <DetailRow
+                label={t("position.description")}
+                value={position.description}
+              />
+            </Grid>
           )}
         </Grid>
       </SectionCard>
@@ -335,19 +352,11 @@ export function PositionDetailPage() {
         sx={{ mb: 3 }}
       >
         {employeesLoading && (
-          <Box sx={{ py: 4, textAlign: "center" }}>
-            <Typography variant="body2" sx={{ color: "text.secondary" }}>
-              {t("common.loading")}
-            </Typography>
-          </Box>
+          <LoadingSkeleton rows={4} columns={isMobile ? 3 : 5} />
         )}
 
-        {employeesError && (
-          <Box sx={{ py: 4 }}>
-            <Alert severity="error">
-              {employeesLoadError?.message || t("position.loadEmployeesError")}
-            </Alert>
-          </Box>
+        {!employeesLoading && employeesError && (
+          <PageError message={t("position.loadEmployeesError")} />
         )}
 
         {!employeesLoading && !employeesError && employees.length === 0 && (
@@ -368,7 +377,7 @@ export function PositionDetailPage() {
         )}
 
         {!employeesLoading && !employeesError && employees.length > 0 && (
-          <TableContainer sx={{ overflowX: "auto" }}>
+          <TableRegion label={t("position.assignedEmployees")}>
             <Table
               size={isMobile ? "small" : "medium"}
               sx={{ minWidth: { xs: 500, sm: 600 } }}
@@ -403,26 +412,30 @@ export function PositionDetailPage() {
                   <TableRow key={emp.employeeId} hover>
                     <TableCell>
                       <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-                        <Avatar
-                          sx={{
-                            width: 32,
-                            height: 32,
-                            fontSize: "0.75rem",
-                            fontWeight: 600,
-                            bgcolor: "primary.light",
-                            color: "primary.dark",
-                          }}
-                        >
-                          {emp.employeeName
-                            .split(" ")
-                            .map((n) => n[0])
-                            .join("")
-                            .toUpperCase()
-                            .slice(0, 2)}
-                        </Avatar>
-                        <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                          {emp.employeeName}
-                        </Typography>
+                        <EmployeeAvatar
+                          employeeId={emp.employeeId}
+                          fullName={emp.employeeName}
+                        />
+                        <Box sx={{ minWidth: 0 }}>
+                          <Typography
+                            variant="body2"
+                            sx={{ fontWeight: 500 }}
+                          >
+                            {emp.employeeName}
+                          </Typography>
+                          {isMobile && (
+                            <Typography
+                              variant="caption"
+                              sx={{
+                                display: "block",
+                                color: "text.secondary",
+                                fontSize: "0.75rem",
+                              }}
+                            >
+                              {emp.departmentName || "—"}
+                            </Typography>
+                          )}
+                        </Box>
                       </Box>
                     </TableCell>
                     <TableCell>
@@ -439,14 +452,14 @@ export function PositionDetailPage() {
                     {!isMobile && (
                       <TableCell>
                         <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                          {emp.positionName}
+                          {emp.positionName || positionNameDisplay}
                         </Typography>
                       </TableCell>
                     )}
                     {!isMobile && (
                       <TableCell>
                         <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                          {emp.departmentName}
+                          {emp.departmentName || "—"}
                         </Typography>
                       </TableCell>
                     )}
@@ -473,7 +486,7 @@ export function PositionDetailPage() {
                 ))}
               </TableBody>
             </Table>
-          </TableContainer>
+          </TableRegion>
         )}
       </SectionCard>
 
@@ -513,6 +526,6 @@ export function PositionDetailPage() {
           setEmployeeToRemove(null);
         }}
       />
-    </Box>
+    </PageShell>
   );
 }

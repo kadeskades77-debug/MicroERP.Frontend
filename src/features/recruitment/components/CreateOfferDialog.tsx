@@ -1,6 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
-  Alert,
   Box,
   Button,
   CircularProgress,
@@ -16,6 +15,7 @@ import { useForm } from "react-hook-form";
 
 import { useTranslation } from "../../../app/i18n";
 import { useSnackbar } from "../../../app/providers/SnackbarContext";
+import { FormError } from "../../../components";
 import { useCreateJobOffer, useUpdateJobOffer } from "../hooks/useOffers";
 import {
   createOfferSchema,
@@ -131,11 +131,7 @@ export function CreateOfferDialog({
       </DialogTitle>
       <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate>
         <DialogContent>
-          {serverError && (
-            <Alert severity="error" sx={{ mb: 2, borderRadius: 2 }}>
-              {serverError}
-            </Alert>
-          )}
+          {serverError && <FormError message={serverError} />}
           <Grid container spacing={2}>
             <Grid size={{ xs: 12, sm: 6 }}>
               <TextField

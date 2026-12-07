@@ -1,13 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  Alert,
-  Box,
-  Button,
-  CircularProgress,
-  Grid,
-  TextField,
-  Typography,
-} from "@mui/material";
+import { Box, Button, CircularProgress, Grid, TextField } from "@mui/material";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router-dom";
@@ -15,7 +7,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { hasPermission, permissions } from "../../../../app/authorization";
 import { useTranslation } from "../../../../app/i18n";
 import { useSnackbar } from "../../../../app/providers/SnackbarContext";
-import { PageError, PageHeader, PageLoading, SectionCard } from "../../../../components";
+import { AccessDenied, FormError, PageError, PageHeader, PageLoading, PageShell, SectionCard } from "../../../../components";
 import { useAuthStore } from "../../../auth/store/authStore";
 import { usePermission } from "../hooks/usePermission";
 import { useUpdatePermission } from "../hooks/useUpdatePermission";
@@ -96,7 +88,7 @@ export function UpdatePermissionPage() {
 
   if (!canUpdate) {
     return (
-      <Box sx={{ maxWidth: 900 }}>
+      <PageShell width="form">
         <PageHeader
           title={t("permissions.editPermission")}
           subtitle={t("permissions.editPermissionSubtitle")}
@@ -108,27 +100,19 @@ export function UpdatePermissionPage() {
           ]}
         />
         <SectionCard>
-          <Box sx={{ py: 6, textAlign: "center" }}>
-            <Typography variant="h6" sx={{ color: "text.secondary", mb: 1 }}>
-              {t("employee.accessDenied")}
-            </Typography>
-            <Typography variant="body2" sx={{ color: "text.secondary", mb: 3 }}>
-              {t("permissions.noPermissionToUpdate")}
-            </Typography>
-            <Button
+          <AccessDenied action={<Button
               variant="contained"
               onClick={() => navigate(`/admin/permissions/${permissionId}`)}
             >
               {t("employee.back")}
-            </Button>
-          </Box>
+            </Button>} />
         </SectionCard>
-      </Box>
+      </PageShell>
     );
   }
 
   return (
-    <Box sx={{ maxWidth: 900 }}>
+    <PageShell width="form">
       <PageHeader
         title={t("permissions.editPermission")}
         subtitle={t("permissions.editPermissionSubtitle")}
@@ -143,7 +127,7 @@ export function UpdatePermissionPage() {
             variant="outlined"
             onClick={() => navigate(`/admin/permissions/${permissionId}`)}
             disabled={isSubmitting}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
+            sx={{ color: "text.secondary" }}
           >
             {t("common.cancel")}
           </Button>
@@ -151,11 +135,7 @@ export function UpdatePermissionPage() {
       />
 
       <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate>
-        {serverError && (
-          <Alert severity="error" sx={{ mb: 3, borderRadius: 2 }}>
-            {serverError}
-          </Alert>
-        )}
+        {serverError && <FormError message={serverError} />}
 
         <SectionCard title={t("permissions.permissionInformation")} sx={{ mb: 3 }}>
           <Grid container spacing={3}>
@@ -210,7 +190,7 @@ export function UpdatePermissionPage() {
             variant="outlined"
             onClick={() => navigate(`/admin/permissions/${permissionId}`)}
             disabled={isSubmitting}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
+            sx={{ color: "text.secondary" }}
           >
             {t("common.cancel")}
           </Button>
@@ -228,6 +208,6 @@ export function UpdatePermissionPage() {
           </Button>
         </Box>
       </Box>
-    </Box>
+    </PageShell>
   );
 }

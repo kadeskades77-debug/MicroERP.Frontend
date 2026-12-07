@@ -1,13 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  Alert,
-  Box,
-  Button,
-  CircularProgress,
-  Grid,
-  TextField,
-  Typography,
-} from "@mui/material";
+import { Box, Button, CircularProgress, Grid, TextField } from "@mui/material";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router-dom";
@@ -15,7 +7,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { hasPermission, permissions } from "../../../../app/authorization";
 import { useTranslation } from "../../../../app/i18n";
 import { useSnackbar } from "../../../../app/providers/SnackbarContext";
-import { PageError, PageHeader, PageLoading, SectionCard } from "../../../../components";
+import { AccessDenied, FormError, PageError, PageHeader, PageLoading, PageShell, SectionCard } from "../../../../components";
 import { useAuthStore } from "../../../auth/store/authStore";
 import { useUser } from "../hooks/useUser";
 import { useUpdateUser } from "../hooks/useUpdateUser";
@@ -95,7 +87,7 @@ export function UpdateUserPage() {
 
   if (!canUpdate) {
     return (
-      <Box sx={{ maxWidth: 900 }}>
+      <PageShell width="form">
         <PageHeader
           title={t("users.editUser")}
           subtitle={t("users.editUserSubtitle")}
@@ -107,27 +99,19 @@ export function UpdateUserPage() {
           ]}
         />
         <SectionCard>
-          <Box sx={{ py: 6, textAlign: "center" }}>
-            <Typography variant="h6" sx={{ color: "text.secondary", mb: 1 }}>
-              {t("employee.accessDenied")}
-            </Typography>
-            <Typography variant="body2" sx={{ color: "text.secondary", mb: 3 }}>
-              {t("users.noPermissionToUpdate")}
-            </Typography>
-            <Button
+          <AccessDenied action={<Button
               variant="contained"
               onClick={() => navigate(`/admin/users/${userId}`)}
             >
               {t("employee.back")}
-            </Button>
-          </Box>
+            </Button>} />
         </SectionCard>
-      </Box>
+      </PageShell>
     );
   }
 
   return (
-    <Box sx={{ maxWidth: 900 }}>
+    <PageShell width="form">
       <PageHeader
         title={t("users.editUser")}
         subtitle={t("users.editUserSubtitle")}
@@ -142,7 +126,7 @@ export function UpdateUserPage() {
             variant="outlined"
             onClick={() => navigate(`/admin/users/${userId}`)}
             disabled={isSubmitting}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
+            sx={{ color: "text.secondary" }}
           >
             {t("common.cancel")}
           </Button>
@@ -150,11 +134,7 @@ export function UpdateUserPage() {
       />
 
       <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate>
-        {serverError && (
-          <Alert severity="error" sx={{ mb: 3, borderRadius: 2 }}>
-            {serverError}
-          </Alert>
-        )}
+        {serverError && <FormError message={serverError} />}
 
         <SectionCard title={t("users.userInformation")} sx={{ mb: 3 }}>
           <Grid container spacing={3}>
@@ -194,7 +174,7 @@ export function UpdateUserPage() {
             variant="outlined"
             onClick={() => navigate(`/admin/users/${userId}`)}
             disabled={isSubmitting}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
+            sx={{ color: "text.secondary" }}
           >
             {t("common.cancel")}
           </Button>
@@ -212,6 +192,6 @@ export function UpdateUserPage() {
           </Button>
         </Box>
       </Box>
-    </Box>
+    </PageShell>
   );
 }

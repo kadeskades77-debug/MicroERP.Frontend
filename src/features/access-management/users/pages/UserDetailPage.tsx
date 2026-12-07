@@ -14,14 +14,13 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   TextField,
   Tooltip,
   Typography,
 } from "@mui/material";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import { hasPermission, permissions } from "../../../../app/authorization";
@@ -30,29 +29,26 @@ import { useSnackbar } from "../../../../app/providers/SnackbarContext";
 import { useAuthStore } from "../../../auth/store/authStore";
 import {
   ConfirmDialog,
+  DetailRow,
   PageError,
   PageHeader,
   PageLoading,
+  PageShell,
   SectionCard,
   StatusBadge,
+  TableRegion,
 } from "../../../../components";
 import { useUser } from "../hooks/useUser";
+import { getInitials } from "../../../employee/utils/photoUtils";
 import { useUserEffectivePermissions } from "../hooks/useUserEffectivePermissions";
+import { useUserRoles } from "../hooks/useUserRoles";
 import { useActivateUser, useDeactivateUser } from "../hooks/useUserActivation";
 import { useLockUser, useUnlockUser } from "../hooks/useUserLock";
 import { useResetUserPassword } from "../hooks/useResetUserPassword";
 import { ManageRolesDialog } from "../components/ManageRolesDialog";
 import { ManagePermissionGroupsDialog } from "../components/ManagePermissionGroupsDialog";
+import { ChangeUserNameDialog } from "../components/ChangeUserNameDialog";
 import type { EffectivePermissionDto } from "../types/user.types";
-
-function getInitials(name: string) {
-  return name
-    .split(" ")
-    .map((n) => n[0])
-    .join("")
-    .toUpperCase()
-    .slice(0, 2);
-}
 
 interface EffectivePermissionsContentProps {
   permissions: EffectivePermissionDto[];
@@ -115,7 +111,7 @@ function EffectivePermissionsContent({
           {t("common.noData")}
         </Typography>
       ) : (
-        <TableContainer>
+        <TableRegion label={t("users.effectiveAccess")}>
           <Table size="small">
             <TableHead>
               <TableRow>
@@ -148,7 +144,7 @@ function EffectivePermissionsContent({
               ))}
             </TableBody>
           </Table>
-        </TableContainer>
+        </TableRegion>
       )}
     </>
   );
@@ -180,10 +176,28 @@ export function UserDetailPage() {
     currentUser?.permissions,
     permissions.rolePermission.userRoleView,
   );
+  // F-UGR3B-03: role membership on this page comes only from the
+  // dedicated authorized endpoint. UserDetailDto.Roles may be empty
+  // for actors without RolePermission.UserRole.View and must never be
+  // read as "this user has no roles".
+  const {
+    data: rolesData,
+    isLoading: isLoadingRoles,
+    isError: isRolesError,
+  } = useUserRoles(canManageRoles ? userId ?? "" : "");
   const canManageGroups = hasPermission(
     currentUser?.permissions,
-    permissions.rolePermission.userPermissionGroupView,
+    permissions.rolePermission.permissionGroupView,
   );
+  const canViewGroupsPage =
+    hasPermission(
+      currentUser?.permissions,
+      permissions.rolePermission.userPermissionGroupView,
+    ) ||
+    hasPermission(
+      currentUser?.permissions,
+      permissions.rolePermission.permissionGroupView,
+    );
   const canViewEffective = hasPermission(
     currentUser?.permissions,
     permissions.identity.userView,
@@ -208,6 +222,10 @@ export function UserDetailPage() {
     currentUser?.permissions,
     permissions.identity.userPasswordReset,
   );
+  const canChangeUserName = hasPermission(
+    currentUser?.permissions,
+    permissions.identity.userChangeUserName,
+  );
 
   const [rolesDialogOpen, setRolesDialogOpen] = useState(false);
   const [groupsDialogOpen, setGroupsDialogOpen] = useState(false);
@@ -216,6 +234,9 @@ export function UserDetailPage() {
   const [lockDialogOpen, setLockDialogOpen] = useState(false);
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
   const [resetResultPassword, setResetResultPassword] = useState<string | null>(null);
+  const [changeUserNameDialogOpen, setChangeUserNameDialogOpen] = useState(false);
+  const resetResultTitleId = useId();
+  const resetResultDescriptionId = useId();
   const resetMutation = useResetUserPassword();
 
   const user = data?.data;
@@ -324,7 +345,7 @@ export function UserDetailPage() {
   }
 
   return (
-    <Box sx={{ maxWidth: 1000 }}>
+    <PageShell width="detail">
       <PageHeader
         title={user.fullName}
         subtitle={`@${user.userName}`}
@@ -338,7 +359,7 @@ export function UserDetailPage() {
             <Button
               variant="outlined"
               onClick={() => navigate("/admin/users")}
-              sx={{ borderColor: "divider", color: "text.secondary" }}
+              sx={{ color: "text.secondary" }}
             >
               {t("employee.back")}
             </Button>
@@ -379,6 +400,14 @@ export function UserDetailPage() {
                 onClick={() => setResetDialogOpen(true)}
               >
                 {t("users.resetPassword")}
+              </Button>
+            )}
+            {canChangeUserName && (
+              <Button
+                variant="outlined"
+                onClick={() => setChangeUserNameDialogOpen(true)}
+              >
+                {t("users.changeUsername")}
               </Button>
             )}
           </>
@@ -443,101 +472,41 @@ export function UserDetailPage() {
 
         <Grid container spacing={3}>
           <Grid size={{ xs: 12, sm: 6 }}>
-            <Box sx={{ py: 0.5 }}>
-              <Typography
-                variant="caption"
-                sx={{
-                  color: "text.secondary",
-                  fontWeight: 500,
-                  textTransform: "uppercase",
-                  letterSpacing: "0.05em",
-                  fontSize: "0.6875rem",
-                  display: "block",
-                  mb: 0.25,
-                }}
-              >
-                {t("users.email")}
-              </Typography>
-              <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                {user.email}
-              </Typography>
-            </Box>
+            <DetailRow label={t("users.email")} value={user.email} sx={{ py: 0.5 }} />
           </Grid>
           <Grid size={{ xs: 12, sm: 6 }}>
-            <Box sx={{ py: 0.5 }}>
-              <Typography
-                variant="caption"
-                sx={{
-                  color: "text.secondary",
-                  fontWeight: 500,
-                  textTransform: "uppercase",
-                  letterSpacing: "0.05em",
-                  fontSize: "0.6875rem",
-                  display: "block",
-                  mb: 0.25,
-                }}
-              >
-                {t("users.userName")}
-              </Typography>
-              <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                {user.userName}
-              </Typography>
-            </Box>
+            <DetailRow label={t("users.userName")} value={user.userName} sx={{ py: 0.5 }} />
           </Grid>
           <Grid size={{ xs: 12, sm: 6 }}>
-            <Box sx={{ py: 0.5 }}>
-              <Typography
-                variant="caption"
-                sx={{
-                  color: "text.secondary",
-                  fontWeight: 500,
-                  textTransform: "uppercase",
-                  letterSpacing: "0.05em",
-                  fontSize: "0.6875rem",
-                  display: "block",
-                  mb: 0.25,
-                }}
-              >
-                {t("users.status")}
-              </Typography>
-              <StatusBadge
-                label={
-                  user.isLockedOut
-                    ? t("users.locked")
-                    : user.isActive
-                      ? t("users.active")
-                      : t("users.inactive")
-                }
-                variant={
-                  user.isLockedOut
-                    ? "warning"
-                    : user.isActive
-                      ? "active"
-                      : "default"
-                }
-              />
-            </Box>
+            <DetailRow
+              label={t("users.status")}
+              value={
+                <StatusBadge
+                  label={
+                    user.isLockedOut
+                      ? t("users.locked")
+                      : user.isActive
+                        ? t("users.active")
+                        : t("users.inactive")
+                  }
+                  variant={
+                    user.isLockedOut
+                      ? "warning"
+                      : user.isActive
+                        ? "active"
+                        : "default"
+                  }
+                />
+              }
+              sx={{ py: 0.5 }}
+            />
           </Grid>
           <Grid size={{ xs: 12, sm: 6 }}>
-            <Box sx={{ py: 0.5 }}>
-              <Typography
-                variant="caption"
-                sx={{
-                  color: "text.secondary",
-                  fontWeight: 500,
-                  textTransform: "uppercase",
-                  letterSpacing: "0.05em",
-                  fontSize: "0.6875rem",
-                  display: "block",
-                  mb: 0.25,
-                }}
-              >
-                {t("users.employee")}
-              </Typography>
-              <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                {user.employeeName ?? "—"}
-              </Typography>
-            </Box>
+            <DetailRow
+              label={t("users.employee")}
+              value={user.employeeName ?? "—"}
+              sx={{ py: 0.5 }}
+            />
           </Grid>
         </Grid>
       </SectionCard>
@@ -558,12 +527,24 @@ export function UserDetailPage() {
         }
         sx={{ mb: 3 }}
       >
-        {user.roles.length > 0 ? (
+        {!canManageRoles ? (
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
+            {t("users.rolesNoAccess")}
+          </Typography>
+        ) : isLoadingRoles ? (
+          <Box sx={{ display: "flex", justifyContent: "center", py: 2 }}>
+            <CircularProgress size={24} />
+          </Box>
+        ) : isRolesError ? (
+          <Typography variant="body2" sx={{ color: "error.main" }}>
+            {t("users.rolesLoadError")}
+          </Typography>
+        ) : (rolesData?.data?.length ?? 0) > 0 ? (
           <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
-            {user.roles.map((role) => (
+            {(rolesData?.data ?? []).map((role) => (
               <Chip
-                key={role}
-                label={role}
+                key={role.id}
+                label={role.name}
                 color="primary"
                 variant="outlined"
                 sx={{ fontWeight: 500 }}
@@ -580,15 +561,31 @@ export function UserDetailPage() {
       <SectionCard
         title={t("users.permissionGroups")}
         action={
-          canManageGroups ? (
-            <Button
-              variant="outlined"
-              size="small"
-              onClick={() => setGroupsDialogOpen(true)}
-              sx={{ textTransform: "none" }}
-            >
-              {t("users.manageGroups")}
-            </Button>
+          canManageGroups || canViewGroupsPage ? (
+            <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+              {canViewGroupsPage && (
+                <Button
+                  variant="outlined"
+                  size="small"
+                  onClick={() =>
+                    navigate(`/admin/users/${userId}/permission-groups`)
+                  }
+                  sx={{ textTransform: "none" }}
+                >
+                  {t("users.viewPermissionGroupsPage")}
+                </Button>
+              )}
+              {canManageGroups && (
+                <Button
+                  variant="outlined"
+                  size="small"
+                  onClick={() => setGroupsDialogOpen(true)}
+                  sx={{ textTransform: "none" }}
+                >
+                  {t("users.manageGroups")}
+                </Button>
+              )}
+            </Box>
           ) : undefined
         }
       >
@@ -717,17 +714,32 @@ export function UserDetailPage() {
         onCancel={() => setResetDialogOpen(false)}
       />
 
+      {canChangeUserName && (
+        <ChangeUserNameDialog
+          open={changeUserNameDialogOpen}
+          userId={user.id}
+          currentUserName={user.userName}
+          onClose={() => setChangeUserNameDialogOpen(false)}
+        />
+      )}
+
       <Dialog
         open={resetResultPassword !== null}
         onClose={handleResetResultClose}
         maxWidth="sm"
         fullWidth
+        aria-labelledby={resetResultTitleId}
+        aria-describedby={resetResultDescriptionId}
       >
-        <DialogTitle sx={{ fontWeight: 600 }}>
+        <DialogTitle id={resetResultTitleId} sx={{ fontWeight: 600 }}>
           {t("users.newPassword")}
         </DialogTitle>
         <DialogContent>
-          <Typography variant="body2" sx={{ color: "text.secondary", mb: 2 }}>
+          <Typography
+            id={resetResultDescriptionId}
+            variant="body2"
+            sx={{ color: "text.secondary", mb: 2 }}
+          >
             {t("users.newPasswordMessage")}
           </Typography>
           <TextField
@@ -768,6 +780,6 @@ export function UserDetailPage() {
           </Button>
         </DialogActions>
       </Dialog>
-    </Box>
+    </PageShell>
   );
 }

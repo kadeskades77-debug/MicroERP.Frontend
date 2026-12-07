@@ -1,12 +1,16 @@
 import {
   Button,
+  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
   DialogContentText,
   DialogTitle,
 } from "@mui/material";
+import { useId } from "react";
+
 import { useTranslation } from "../app/i18n";
+import { typeScale } from "../app/theme/tokens";
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -32,37 +36,49 @@ export function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps) {
   const { t } = useTranslation();
+  const titleId = useId();
+  const descriptionId = useId();
 
   return (
     <Dialog
       open={open}
-      onClose={onCancel}
+      onClose={loading ? undefined : onCancel}
       maxWidth="xs"
       fullWidth
+      aria-busy={loading}
+      aria-labelledby={titleId}
+      aria-describedby={message ? descriptionId : undefined}
     >
       <DialogTitle
+        id={titleId}
         sx={{
-          fontWeight: 600,
-          fontSize: "1.125rem",
+          fontWeight: typeScale.section.fontWeight,
+          fontSize: typeScale.section.fontSize,
         }}
       >
         {title}
       </DialogTitle>
 
       <DialogContent>
-        <DialogContentText sx={{ mb: itemName ? 1 : 0 }}>
+        <DialogContentText
+          id={descriptionId}
+          sx={{ mb: itemName ? 1 : 0 }}
+        >
           {message}
         </DialogContentText>
         {itemName && (
           <DialogContentText
-            sx={{ fontWeight: 600, color: "text.primary" }}
+            sx={{
+              fontWeight: typeScale.section.fontWeight,
+              color: "text.primary",
+            }}
           >
             {itemName}
           </DialogContentText>
         )}
       </DialogContent>
 
-      <DialogActions sx={{ px: 3, pb: 2.5 }}>
+      <DialogActions>
         <Button
           onClick={onCancel}
           disabled={loading}
@@ -75,9 +91,12 @@ export function ConfirmDialog({
           color={confirmColor}
           variant="contained"
           disabled={loading}
+          startIcon={
+            loading ? <CircularProgress size={16} color="inherit" /> : undefined
+          }
           sx={{ minWidth: 100 }}
         >
-          {loading ? "..." : (confirmLabel ?? title)}
+          {confirmLabel ?? title}
         </Button>
       </DialogActions>
     </Dialog>

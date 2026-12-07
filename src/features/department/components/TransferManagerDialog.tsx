@@ -13,10 +13,11 @@ import {
   Select,
   Typography,
 } from "@mui/material";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { useTranslation } from "../../../app/i18n";
 import { useSnackbar } from "../../../app/providers/SnackbarContext";
+import { ConfirmDialog } from "../../../components";
 import { useTransferDepartmentManager } from "../hooks/useTransferDepartmentManager";
 import { useDepartments } from "../hooks/useDepartments";
 import { getLocalizedName } from "../types/department.types";
@@ -53,6 +54,8 @@ export function TransferManagerDialog({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [assignPreviousOpen, setAssignPreviousOpen] = useState(false);
   const [assignPositionOpen, setAssignPositionOpen] = useState(false);
+  const titleId = useId();
+  const descriptionId = useId();
 
   const departments = (deptData?.data ?? []).filter(
     (d) => d.id !== currentDepartmentId && d.isActive,
@@ -112,12 +115,23 @@ export function TransferManagerDialog({
 
   return (
     <>
-      <Dialog open={open && !assignPreviousOpen && !assignPositionOpen} onClose={handleClose} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ fontWeight: 600 }}>
+      <Dialog
+        open={open && !assignPreviousOpen && !assignPositionOpen}
+        onClose={handleClose}
+        maxWidth="sm"
+        fullWidth
+        aria-labelledby={titleId}
+        aria-describedby={descriptionId}
+      >
+        <DialogTitle id={titleId} sx={{ fontWeight: 600 }}>
           {t("department.transferManagerTitle")}
         </DialogTitle>
         <DialogContent>
-          <Typography variant="body2" sx={{ mb: 2, color: "text.secondary" }}>
+          <Typography
+            id={descriptionId}
+            variant="body2"
+            sx={{ mb: 2, color: "text.secondary" }}
+          >
             {t("department.transferManagerSubtitle")}
           </Typography>
 
@@ -170,33 +184,16 @@ export function TransferManagerDialog({
         </DialogActions>
       </Dialog>
 
-      <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ fontWeight: 600 }}>
-          {t("department.transferConfirm")}
-        </DialogTitle>
-        <DialogContent>
-          <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            {t("department.transferConfirmMessage")}
-          </Typography>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5 }}>
-          <Button onClick={() => setConfirmOpen(false)} sx={{ color: "text.secondary" }}>
-            {t("common.cancel")}
-          </Button>
-          <Button
-            variant="contained"
-            color="warning"
-            onClick={handleConfirmTransfer}
-            disabled={transferManager.isPending}
-          >
-            {transferManager.isPending ? (
-              <CircularProgress size={20} color="inherit" />
-            ) : (
-              t("department.transferConfirm")
-            )}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <ConfirmDialog
+        open={confirmOpen}
+        title={t("department.transferConfirm")}
+        message={t("department.transferConfirmMessage")}
+        confirmLabel={t("department.transferConfirm")}
+        confirmColor="warning"
+        loading={transferManager.isPending}
+        onConfirm={handleConfirmTransfer}
+        onCancel={() => setConfirmOpen(false)}
+      />
 
       {assignPreviousOpen && (
         <AssignManagerDialog

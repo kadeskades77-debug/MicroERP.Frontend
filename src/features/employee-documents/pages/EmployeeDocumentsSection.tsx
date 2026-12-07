@@ -13,14 +13,13 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   TextField,
   Tooltip,
   Typography,
 } from "@mui/material";
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { useForm } from "react-hook-form";
 
 import { hasPermission, permissions } from "../../../app/authorization";
@@ -33,6 +32,7 @@ import {
   PageError,
   SectionCard,
   StatusBadge,
+  TableRegion,
 } from "../../../components";
 import { useCreateEmployeeDocument } from "../hooks/useCreateEmployeeDocument";
 import { useDeleteEmployeeDocument } from "../hooks/useDeleteEmployeeDocument";
@@ -76,6 +76,28 @@ function getFileIcon(fileName: string): string {
   if (["jpg", "jpeg", "png", "gif"].includes(ext)) return "🖼";
   if (["zip", "rar"].includes(ext)) return "📦";
   return "📎";
+}
+
+function pickFile(onFile: (file: File) => void) {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.onchange = (event) => {
+    const file = (event.target as HTMLInputElement).files?.[0];
+    if (file) onFile(file);
+  };
+  input.click();
+}
+
+function filePickerKeyboardProps(onPick: () => void) {
+  return {
+    role: "button" as const,
+    tabIndex: 0,
+    onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      onPick();
+    },
+  };
 }
 
 interface Props {
@@ -315,18 +337,18 @@ export function EmployeeDocumentsSection({ employeeId }: Props) {
       )}
 
       {!isLoading && !isError && documents.length > 0 && (
-        <TableContainer>
-          <Table>
+        <TableRegion label={t("employeeDocuments.title")}>
+          <Table aria-label={t("employeeDocuments.title")}>
             <TableHead>
               <TableRow>
                 <TableCell>{t("employeeDocuments.name")}</TableCell>
                 <TableCell>{t("employeeDocuments.fileName")}</TableCell>
                 <TableCell>{t("employeeDocuments.contentType")}</TableCell>
-                <TableCell align="right">{t("employeeDocuments.fileSize")}</TableCell>
+                <TableCell sx={{ textAlign: "end" }}>{t("employeeDocuments.fileSize")}</TableCell>
                 <TableCell>{t("employeeDocuments.issueDate")}</TableCell>
                 <TableCell>{t("employeeDocuments.expiryDate")}</TableCell>
                 <TableCell>{t("employeeDocuments.notes")}</TableCell>
-                <TableCell align="right">{t("employee.actions")}</TableCell>
+                <TableCell sx={{ textAlign: "end" }}>{t("employee.actions")}</TableCell>
               </TableRow>
             </TableHead>
 
@@ -342,7 +364,7 @@ export function EmployeeDocumentsSection({ employeeId }: Props) {
                             width: 32,
                             height: 32,
                             fontSize: "1rem",
-                            bgcolor: "grey.100",
+                            bgcolor: "action.hover",
                           }}
                         >
                           {getFileIcon(doc.fileName)}
@@ -368,7 +390,7 @@ export function EmployeeDocumentsSection({ employeeId }: Props) {
                       </Typography>
                     </TableCell>
 
-                    <TableCell align="right">
+                    <TableCell sx={{ textAlign: "end" }}>
                       <Typography variant="body2" sx={{ color: "text.secondary", fontVariantNumeric: "tabular-nums" }}>
                         {formatFileSize(doc.fileSize)}
                       </Typography>
@@ -420,7 +442,7 @@ export function EmployeeDocumentsSection({ employeeId }: Props) {
                       </Typography>
                     </TableCell>
 
-                    <TableCell align="right">
+                    <TableCell sx={{ textAlign: "end" }}>
                       <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 0.5 }}>
                         <Tooltip title={t("employeeDocuments.download")}>
                           <IconButton
@@ -463,7 +485,7 @@ export function EmployeeDocumentsSection({ employeeId }: Props) {
               })}
             </TableBody>
           </Table>
-        </TableContainer>
+        </TableRegion>
       )}
 
       {/* Create Dialog */}
@@ -519,17 +541,12 @@ export function EmployeeDocumentsSection({ employeeId }: Props) {
                     },
                     transition: "all 0.15s ease",
                   }}
-                  onClick={() => {
-                    const input = document.createElement("input");
-                    input.type = "file";
-                    input.onchange = (e) => {
-                      const file = (e.target as HTMLInputElement).files?.[0];
-                      if (file) {
-                        createForm.setValue("file", file);
-                      }
-                    };
-                    input.click();
-                  }}
+                  {...filePickerKeyboardProps(() =>
+                    pickFile((file) => createForm.setValue("file", file)),
+                  )}
+                  onClick={() =>
+                    pickFile((file) => createForm.setValue("file", file))
+                  }
                 >
                   <Typography variant="body2" sx={{ color: "text.secondary" }}>
                     {t("employeeDocuments.dragDropText")}
@@ -652,17 +669,12 @@ export function EmployeeDocumentsSection({ employeeId }: Props) {
                     },
                     transition: "all 0.15s ease",
                   }}
-                  onClick={() => {
-                    const input = document.createElement("input");
-                    input.type = "file";
-                    input.onchange = (e) => {
-                      const file = (e.target as HTMLInputElement).files?.[0];
-                      if (file) {
-                        editForm.setValue("file", file);
-                      }
-                    };
-                    input.click();
-                  }}
+                  {...filePickerKeyboardProps(() =>
+                    pickFile((file) => editForm.setValue("file", file)),
+                  )}
+                  onClick={() =>
+                    pickFile((file) => editForm.setValue("file", file))
+                  }
                 >
                   <Typography variant="body2" sx={{ color: "text.secondary" }}>
                     {t("employeeDocuments.dragDropText")}

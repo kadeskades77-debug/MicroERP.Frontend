@@ -4,8 +4,11 @@ import AccountBalance from "@mui/icons-material/AccountBalance";
 import CheckCircle from "@mui/icons-material/CheckCircle";
 import ExpandLess from "@mui/icons-material/ExpandLess";
 import ExpandMore from "@mui/icons-material/ExpandMore";
+import FileDownload from "@mui/icons-material/FileDownload";
 import LinkOff from "@mui/icons-material/LinkOff";
+import PictureAsPdf from "@mui/icons-material/PictureAsPdf";
 import PlaylistAddCheck from "@mui/icons-material/PlaylistAddCheck";
+import Refresh from "@mui/icons-material/Refresh";
 import Search from "@mui/icons-material/Search";
 import WarningAmber from "@mui/icons-material/WarningAmber";
 import {
@@ -14,6 +17,7 @@ import {
   Card,
   CardContent,
   Chip,
+  CircularProgress,
   Collapse,
   FormControl,
   InputLabel,
@@ -22,26 +26,35 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   Typography,
   useMediaQuery,
   useTheme,
 } from "@mui/material";
+import { alpha, lighten } from "@mui/material/styles";
 
 import { hasPermission, permissions } from "../../../app/authorization";
 import { useTranslation } from "../../../app/i18n";
+import { useSnackbar } from "../../../app/providers/SnackbarContext";
+import { semantic } from "../../../app/theme/tokens";
 import {
+  AccessDenied,
   EmptyState,
+  FilterBar,
   LoadingSkeleton,
   PageError,
   PageHeader,
+  PageShell,
   SectionCard,
   StatCard,
+  TableRegion,
 } from "../../../components";
+import { rowKeyboardProps } from "../../../components/tableRowKeyboard";
 import { useAuthStore } from "../../auth/store/authStore";
 import { useDepartmentLookup } from "../../employee/hooks/useDepartmentLookup";
+import { getApiErrorMessage, getApiErrorMessageAsync } from "../../../services/api/apiError";
+import { getLookupFilterState, LookupFilterNotices } from "../components/LookupFilterNotices";
 import { usePayrollPeriods } from "../hooks/usePayrollPeriods";
 import { usePayrollReconciliation } from "../hooks/usePayrollReconciliation";
 import type {
@@ -49,19 +62,42 @@ import type {
   ReconciliationIssueDto,
 } from "../types/payroll.types";
 import { formatCurrency } from "../utils/payrollUtils";
+import {
+  handleExportReconciliationExcel,
+  handleExportReconciliationPdf,
+} from "../utils/exportPayrollReports";
 
 export function PayrollReconciliationPage() {
   const { t } = useTranslation();
   const theme = useTheme();
+  const isDark = theme.palette.mode === "dark";
+  const statusSoft = semantic.statusSoft[theme.palette.mode];
+  const statusOnSoft = semantic.statusOnSoft[theme.palette.mode];
+  const accent = (main: string) => {
+    if (isDark) return lighten(main, 0.4);
+    const key =
+      main === theme.palette.info.main
+        ? "info"
+        : main === theme.palette.warning.main
+          ? "warning"
+          : main === theme.palette.success.main
+            ? "success"
+            : undefined;
+    const tone = key ? semantic.statusOnSoft.light[key] : undefined;
+    return tone ?? main;
+  };
+  const accentTint = (main: string) => alpha(main, isDark ? 0.3 : 0.1);
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
+  const { showError, showSuccess } = useSnackbar();
   const { currentUser } = useAuthStore();
 
   const canView = hasPermission(currentUser?.permissions, permissions.payroll.view);
+  const canViewDepartments = hasPermission(currentUser?.permissions, permissions.department.view);
 
-  const { data: periodsData } = usePayrollPeriods();
-  const periods = periodsData?.data ?? [];
-  const { data: departmentData } = useDepartmentLookup();
-  const departments = departmentData?.data ?? [];
+  const periodsQuery = usePayrollPeriods({ enabled: canView });
+  const periods = periodsQuery.data?.data ?? [];
+  const departmentLookup = useDepartmentLookup();
+  const departments = departmentLookup.data?.data ?? [];
 
   const [periodId, setPeriodId] = useState<string>("");
   const [departmentId, setDepartmentId] = useState<string>("");
@@ -79,13 +115,49 @@ export function PayrollReconciliationPage() {
     [appliedPeriodId, appliedDepartmentId],
   );
 
-  const { data, isLoading, isError, error: errorObj } = usePayrollReconciliation(filter);
+  const { data, isLoading, isError, error: errorObj, refetch } = usePayrollReconciliation(filter, canView);
 
   const result = data?.data;
   const employees = useMemo(() => result?.employees ?? [], [result]);
   const issues = useMemo(() => result?.issues ?? [], [result]);
 
   const summary = result?.summary;
+
+  const [exporting, setExporting] = useState(false);
+
+  async function handleExportXlsx() {
+    if (exporting || appliedPeriodId === 0 || !result) return;
+    if (employees.length === 0) {
+      showError(t("payrollReports.noRecordsForExport"));
+      return;
+    }
+    setExporting(true);
+    try {
+      await handleExportReconciliationExcel(filter);
+      showSuccess(t("payrollReports.exportSuccess"));
+    } catch (error) {
+      showError(await getApiErrorMessageAsync(error, t("payrollReports.exportFailed")));
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function handleExportPdf() {
+    if (exporting || appliedPeriodId === 0 || !result) return;
+    if (employees.length === 0) {
+      showError(t("payrollReports.noRecordsForExport"));
+      return;
+    }
+    setExporting(true);
+    try {
+      await handleExportReconciliationPdf(filter);
+      showSuccess(t("payrollReports.exportSuccess"));
+    } catch (error) {
+      showError(await getApiErrorMessageAsync(error, t("payrollReports.exportFailed")));
+    } finally {
+      setExporting(false);
+    }
+  }
 
   const overallStatus = useMemo(() => {
     if (!summary) return "none";
@@ -108,19 +180,56 @@ export function PayrollReconciliationPage() {
 
   if (!canView) {
     return (
-      <EmptyState
-        icon={<WarningAmber sx={{ fontSize: 48 }} />}
-        title={t("common.accessDenied")}
-        description={t("common.noPermission")}
-      />
+      <PageShell width="full" sx={{ p: { xs: 2, sm: 3 } }}>
+        <PageHeader
+          title={t("payroll.reconciliation.title")}
+          subtitle={t("payroll.reconciliation.subtitle")}
+        />
+        <AccessDenied />
+      </PageShell>
     );
   }
 
   return (
-    <Box sx={{ p: { xs: 2, sm: 3 } }}>
+    <PageShell width="full" sx={{ p: { xs: 2, sm: 3 } }}>
       <PageHeader
         title={t("payroll.reconciliation.title")}
         subtitle={t("payroll.reconciliation.subtitle")}
+        actions={
+          <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={<Refresh />}
+              onClick={() => void refetch()}
+              disabled={isLoading || appliedPeriodId === 0}
+              aria-label={t("common.refresh")}
+            >
+              {t("common.refresh")}
+            </Button>
+            <Button
+              variant="outlined"
+              size="small"
+              aria-busy={exporting}
+              startIcon={exporting ? <CircularProgress size={16} /> : <FileDownload />}
+              onClick={handleExportXlsx}
+              disabled={exporting || appliedPeriodId === 0 || !result}
+            >
+              {t("payrollReports.exportExcel")}
+            </Button>
+            <Button
+              variant="outlined"
+              size="small"
+              color="error"
+              aria-busy={exporting}
+              startIcon={exporting ? <CircularProgress size={16} /> : <PictureAsPdf />}
+              onClick={handleExportPdf}
+              disabled={exporting || appliedPeriodId === 0 || !result}
+            >
+              {t("payrollReports.exportPdf")}
+            </Button>
+          </Box>
+        }
       />
 
       {/* ── Filter Bar ── */}
@@ -133,15 +242,30 @@ export function PayrollReconciliationPage() {
           mb: 3,
         }}
       >
-        <CardContent>
-          <Box
-            sx={{
-              display: "flex",
-              gap: 2,
-              flexWrap: "wrap",
-              alignItems: "flex-end",
-            }}
-          >
+        <FilterBar
+          sx={{ alignItems: "flex-end" }}
+          label={t("payroll.reconciliation.title")}
+          actions={
+            <>
+              <Button
+                variant="contained"
+                startIcon={<Search />}
+                onClick={handleApplyFilters}
+                disabled={!periodId}
+                sx={{ borderRadius: 2 }}
+              >
+                {t("common.apply")}
+              </Button>
+              <Button
+                variant="outlined"
+                onClick={handleResetFilters}
+                sx={{ borderRadius: 2 }}
+              >
+                {t("common.clear")}
+              </Button>
+            </>
+          }
+        >
             <FormControl
               size="small"
               sx={{ minWidth: 200, flex: 1 }}
@@ -155,6 +279,9 @@ export function PayrollReconciliationPage() {
                 <MenuItem value="">
                   <em>{t("common.all")}</em>
                 </MenuItem>
+                {periodsQuery.isSuccess && periods.length === 0 && (
+                  <MenuItem disabled>{t("common.noData")}</MenuItem>
+                )}
                 {periods.map((p) => (
                   <MenuItem key={p.id} value={String(p.id)}>
                     {p.month}/{p.year}
@@ -176,32 +303,32 @@ export function PayrollReconciliationPage() {
                 <MenuItem value="">
                   <em>{t("common.all")}</em>
                 </MenuItem>
-                {departments.map((d: { id: number; nameEn: string }) => (
-                  <MenuItem key={d.id} value={String(d.id)}>
-                    {d.nameEn}
+                {departmentLookup.isSuccess && departments.length === 0 && (
+                  <MenuItem disabled>{t("common.noData")}</MenuItem>
+                )}
+                {departments.map((d) => (
+                  <MenuItem key={d.value} value={d.value}>
+                    {d.text}
                   </MenuItem>
                 ))}
               </Select>
             </FormControl>
+        </FilterBar>
 
-            <Button
-              variant="contained"
-              startIcon={<Search />}
-              onClick={handleApplyFilters}
-              disabled={!periodId}
-              sx={{ borderRadius: 2 }}
-            >
-              {t("common.apply")}
-            </Button>
-            <Button
-              variant="outlined"
-              onClick={handleResetFilters}
-              sx={{ borderRadius: 2 }}
-            >
-              {t("common.clear")}
-            </Button>
-          </Box>
-        </CardContent>
+        <LookupFilterNotices
+          items={[
+            {
+              label: t("payroll.reconciliation.period"),
+              state: getLookupFilterState(periodsQuery, canView),
+              onRetry: () => void periodsQuery.refetch(),
+            },
+            {
+              label: t("payroll.reconciliation.department"),
+              state: getLookupFilterState(departmentLookup, canViewDepartments),
+              onRetry: () => void departmentLookup.refetch(),
+            },
+          ]}
+        />
       </Card>
 
       {/* ── Loading ── */}
@@ -212,8 +339,17 @@ export function PayrollReconciliationPage() {
       {/* ── Error ── */}
       {isError && (
         <PageError
-          title={t("payroll.reconciliation.loadError")}
-          error={errorObj}
+          message={getApiErrorMessage(errorObj, t("payroll.reconciliation.loadError"))}
+          action={
+            <Button
+              variant="outlined"
+              size="small"
+              onClick={() => void refetch()}
+              aria-label={t("common.refresh")}
+            >
+              {t("common.refresh")}
+            </Button>
+          }
         />
       )}
 
@@ -226,8 +362,16 @@ export function PayrollReconciliationPage() {
         />
       )}
 
+      {!isLoading && !isError && result && appliedPeriodId > 0 && employees.length === 0 && (
+        <EmptyState
+          icon={<Search sx={{ fontSize: 48 }} />}
+          title={t("payrollReports.noData")}
+          description={t("payrollReports.noDataDescription")}
+        />
+      )}
+
       {/* ── Results ── */}
-      {!isLoading && !isError && result && appliedPeriodId > 0 && (
+      {!isLoading && !isError && result && appliedPeriodId > 0 && employees.length > 0 && (
         <>
           {/* ── Overall Status Banner ── */}
           <Card
@@ -245,10 +389,10 @@ export function PayrollReconciliationPage() {
               mb: 3,
               bgcolor:
                 overallStatus === "error"
-                  ? "error.lighter"
+                  ? statusSoft.error
                   : overallStatus === "warning"
-                    ? "warning.lighter"
-                    : "success.lighter",
+                    ? statusSoft.warning
+                    : statusSoft.success,
             }}
           >
             <CardContent
@@ -260,13 +404,13 @@ export function PayrollReconciliationPage() {
               }}
             >
               {overallStatus === "error" && (
-                <LinkOff sx={{ color: "error.main", fontSize: 32 }} />
+                <LinkOff sx={{ color: statusOnSoft.error, fontSize: 32 }} />
               )}
               {overallStatus === "warning" && (
-                <WarningAmber sx={{ color: "warning.main", fontSize: 32 }} />
+                <WarningAmber sx={{ color: statusOnSoft.warning, fontSize: 32 }} />
               )}
               {overallStatus === "reconciled" && (
-                <CheckCircle sx={{ color: "success.main", fontSize: 32 }} />
+                <CheckCircle sx={{ color: statusOnSoft.success, fontSize: 32 }} />
               )}
               <Box>
                 <Typography
@@ -275,10 +419,10 @@ export function PayrollReconciliationPage() {
                     fontWeight: 700,
                     color:
                       overallStatus === "error"
-                        ? "error.main"
+                        ? statusOnSoft.error
                         : overallStatus === "warning"
-                          ? "warning.main"
-                          : "success.main",
+                          ? statusOnSoft.warning
+                          : statusOnSoft.success,
                   }}
                 >
                   {overallStatus === "error"
@@ -287,7 +431,18 @@ export function PayrollReconciliationPage() {
                       ? t("payroll.reconciliation.statusWarnings")
                       : t("payroll.reconciliation.statusReconciled")}
                 </Typography>
-                <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                <Typography
+                  variant="body2"
+                  sx={{
+                    color: isDark
+                      ? overallStatus === "error"
+                        ? statusOnSoft.error
+                        : overallStatus === "warning"
+                          ? statusOnSoft.warning
+                          : statusOnSoft.success
+                      : "text.secondary",
+                  }}
+                >
                   {result.periodName}
                 </Typography>
               </Box>
@@ -312,30 +467,29 @@ export function PayrollReconciliationPage() {
                 icon={<PlaylistAddCheck />}
                 label={t("payroll.reconciliation.kpiExpected")}
                 value={summary.totalExpectedEmployees}
-                color="info.main"
-                colorLight="info.lighter"
-                lightColor="info.lighter"
+                color={accent(theme.palette.info.main)}
+                lightColor={accentTint(theme.palette.info.main)}
               />
               <StatCard
                 icon={<AccountBalance />}
                 label={t("payroll.reconciliation.kpiRecords")}
                 value={summary.totalPayrollRecords}
-                color="primary.main"
-                lightColor="primary.lighter"
+                color={accent(theme.palette.primary.main)}
+                lightColor={accentTint(theme.palette.primary.main)}
               />
               <StatCard
                 icon={<CheckCircle />}
                 label={t("payroll.reconciliation.kpiMatched")}
                 value={summary.matchedCount}
-                color="success.main"
-                lightColor="success.lighter"
+                color={accent(theme.palette.success.main)}
+                lightColor={accentTint(theme.palette.success.main)}
               />
               <StatCard
                 icon={<WarningAmber />}
                 label={t("payroll.reconciliation.kpiMismatched")}
                 value={summary.mismatchedCount + summary.missingRecordsCount + summary.duplicateRecordsCount}
-                color="error.main"
-                lightColor="error.lighter"
+                color={accent(theme.palette.error.main)}
+                lightColor={accentTint(theme.palette.error.main)}
               />
             </Box>
           )}
@@ -386,11 +540,9 @@ export function PayrollReconciliationPage() {
             title={t("payroll.reconciliation.employeeDetails")}
             subtitle={`${employees.length} ${t("payroll.reconciliation.employeeCount")}`}
           >
-            <TableContainer
-              sx={{
-                overflowX: "auto",
-                minWidth: isMobile ? undefined : 900,
-              }}
+            <TableRegion
+              label={t("payroll.reconciliation.employeeDetails")}
+              sx={{ minWidth: isMobile ? undefined : 900 }}
             >
               <Table size="small">
                 <TableHead>
@@ -424,7 +576,7 @@ export function PayrollReconciliationPage() {
                   ))}
                 </TableBody>
               </Table>
-            </TableContainer>
+            </TableRegion>
           </SectionCard>
 
           {/* ── Issues View ── */}
@@ -439,7 +591,7 @@ export function PayrollReconciliationPage() {
           )}
         </>
       )}
-    </Box>
+    </PageShell>
   );
 }
 
@@ -541,6 +693,8 @@ function EmployeeReconciliationRow({
           "&:last-child td": { borderBottom: 0 },
         }}
         onClick={onToggle}
+        {...rowKeyboardProps(onToggle)}
+        aria-expanded={isExpanded}
       >
         <TableCell>
           <Typography variant="body2" sx={{ fontWeight: 600 }}>
@@ -642,7 +796,7 @@ function EmployeeReconciliationRow({
           sx={{ p: 0, borderBottom: 1, borderColor: "divider" }}
         >
           <Collapse in={isExpanded} timeout="auto" unmountOnExit>
-            <Box sx={{ p: 3, bgcolor: "grey.50" }}>
+            <Box sx={{ p: 3, bgcolor: "action.hover" }}>
               <EmployeeReconciliationDetails item={item} />
             </Box>
           </Collapse>
@@ -1013,6 +1167,15 @@ function IssuesGroupByCategory({
                 "&:hover": { bgcolor: "action.hover" },
               }}
               onClick={() => toggleCategory(category)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  toggleCategory(category);
+                }
+              }}
+              aria-expanded={isExpanded}
             >
               {errorCount > 0 ? (
                 <LinkOff sx={{ color: "error.main", fontSize: 20 }} />
@@ -1041,7 +1204,7 @@ function IssuesGroupByCategory({
               {isExpanded ? <ExpandLess fontSize="small" /> : <ExpandMore fontSize="small" />}
             </Box>
             <Collapse in={isExpanded}>
-              <Box sx={{ pl: 4 }}>
+              <Box sx={{ ps: 4 }}>
                 {categoryIssues.map((issue, idx) => (
                   <Box
                     key={idx}

@@ -1,9 +1,9 @@
-import { Box, Button } from "@mui/material";
+import { Button } from "@mui/material";
 import { useNavigate } from "react-router-dom";
 
 import { hasPermission, permissions } from "../../../app/authorization";
 import { useTranslation } from "../../../app/i18n";
-import { PageHeader } from "../../../components";
+import { PageHeader, PageShell } from "../../../components";
 import { useAuthStore } from "../../auth/store/authStore";
 import { RecruitmentAccessDenied, VacancyForm } from "../components";
 
@@ -33,7 +33,7 @@ export function CreateVacancyPage() {
   }
 
   return (
-    <Box sx={{ maxWidth: 1000 }}>
+    <PageShell width="detail">
       <PageHeader
         title={t("recruitment.vacancies.newTitle")}
         subtitle={t("recruitment.vacancies.newSubtitle")}
@@ -42,13 +42,13 @@ export function CreateVacancyPage() {
           <Button
             variant="outlined"
             onClick={() => navigate("/recruitment/vacancies")}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
+            sx={{ color: "text.secondary" }}
           >
             {t("common.cancel")}
           </Button>
         }
       />
       <VacancyForm />
-    </Box>
+    </PageShell>
   );
 }

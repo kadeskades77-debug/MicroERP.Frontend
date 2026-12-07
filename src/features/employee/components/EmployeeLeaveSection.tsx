@@ -14,7 +14,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   Typography,
@@ -29,6 +28,7 @@ import {
   PageError,
   SectionCard,
   StatusBadge,
+  TableRegion,
 } from "../../../components";
 import { useEmployeeLeaves } from "../../leave/hooks/useEmployeeLeaves";
 import { useLeaveSummary } from "../../leave/hooks/useLeaveSummary";
@@ -84,7 +84,7 @@ export function EmployeeLeaveSection({ employeeId }: Props) {
   if (!canView) return null;
 
   const leaves = leavesData?.data ?? [];
-  const summary = summaryData?.data;
+  const summary = summaryData;
   const balances = balanceData?.data ?? [];
 
   const totalAllocated = balances.reduce((sum, b) => sum + b.totalDays, 0);
@@ -100,6 +100,7 @@ export function EmployeeLeaveSection({ employeeId }: Props) {
           <Select
             value={selectedYear}
             onChange={(e) => setSelectedYear(e.target.value as number)}
+            inputProps={{ "aria-label": t("employee.leave.year") }}
           >
             {yearOptions.map((y) => (
               <MenuItem key={y} value={y}>
@@ -289,15 +290,22 @@ export function EmployeeLeaveSection({ employeeId }: Props) {
               <Typography variant="subtitle2" sx={{ mb: 1.5, fontWeight: 600, fontSize: "0.8125rem", color: "text.secondary" }}>
                 {t("employee.leaveRequests")}
               </Typography>
-              <TableContainer>
-                <Table size="small">
+              <TableRegion label={t("employee.leaveRequests")}>
+                <Table
+                  size="small"
+                  aria-label={t("employee.leaveRequests")}
+                >
                   <TableHead>
                     <TableRow>
                       <TableCell>{t("employee.leave.type")}</TableCell>
                       <TableCell>{t("employee.leave.from")}</TableCell>
                       <TableCell>{t("employee.leave.to")}</TableCell>
-                      <TableCell align="right">{t("employee.leave.days")}</TableCell>
-                      <TableCell align="right">{t("employee.leave.status")}</TableCell>
+                      <TableCell sx={{ textAlign: "end" }}>
+                        {t("employee.leave.days")}
+                      </TableCell>
+                      <TableCell sx={{ textAlign: "end" }}>
+                        {t("employee.leave.status")}
+                      </TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
@@ -318,12 +326,12 @@ export function EmployeeLeaveSection({ employeeId }: Props) {
                             {leave.endDate}
                           </Typography>
                         </TableCell>
-                        <TableCell align="right">
+                        <TableCell sx={{ textAlign: "end" }}>
                           <Typography variant="body2" sx={{ fontWeight: 500, fontVariantNumeric: "tabular-nums" }}>
                             {leave.totalDays}
                           </Typography>
                         </TableCell>
-                        <TableCell align="right">
+                        <TableCell sx={{ textAlign: "end" }}>
                           <StatusBadge
                             label={leave.status}
                             variant={getLeaveStatusVariant(leave.status)}
@@ -333,7 +341,7 @@ export function EmployeeLeaveSection({ employeeId }: Props) {
                     ))}
                   </TableBody>
                 </Table>
-              </TableContainer>
+              </TableRegion>
             </Box>
           )}
         </>

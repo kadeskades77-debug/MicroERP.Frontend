@@ -7,6 +7,7 @@ import type {
   EmployeeDto,
   EmployeeListDto,
   EmployeeListFilters,
+  EmployeeReportsSummaryDto,
   LookupDto,
   TransferEmployeeDto,
   UpdateEmployeeDto,
@@ -121,6 +122,15 @@ export async function getEmployeeLookup(): Promise<ApiResult<LookupDto[]>> {
   return response.data;
 }
 
+export async function getEmployeeReportsSummary(): Promise<
+  ApiResult<EmployeeReportsSummaryDto>
+> {
+  const response = await apiClient.get<
+    ApiResult<EmployeeReportsSummaryDto>
+  >("/EmployeeReports/summary");
+  return response.data;
+}
+
 export async function updateEmployeeWorkSchedule(
   id: number,
   workScheduleId: number,
@@ -145,9 +155,32 @@ export async function updateDepartmentEmployeesWorkSchedule(
   return response.data;
 }
 
-export async function getDepartmentLookup(): Promise<ApiResult<LookupDto[]>> {
-  const response = await apiClient.get<ApiResult<LookupDto[]>>(
-    "/Department/lookup",
+export async function getEmployeeProfilePhoto(id: number): Promise<Blob> {
+  const response = await apiClient.get<Blob>(
+    `/Employee/${id}/profile-photo`,
+    { responseType: "blob" },
+  );
+  return response.data;
+}
+
+export async function setEmployeeProfilePhoto(
+  id: number,
+  file: File,
+): Promise<ApiResult<string>> {
+  const formData = new FormData();
+  formData.append("file", file);
+  const response = await apiClient.put<ApiResult<string>>(
+    `/Employee/${id}/profile-photo`,
+    formData,
+  );
+  return response.data;
+}
+
+export async function deleteEmployeeProfilePhoto(
+  id: number,
+): Promise<ApiResult<null>> {
+  const response = await apiClient.delete<ApiResult<null>>(
+    `/Employee/${id}/profile-photo`,
   );
   return response.data;
 }

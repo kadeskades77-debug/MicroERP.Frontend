@@ -13,11 +13,9 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TablePagination,
   TableRow,
-  TextField,
   Tooltip,
   Typography,
   useMediaQuery,
@@ -29,10 +27,15 @@ import { hasPermission, permissions } from "../../../app/authorization";
 import { useTranslation } from "../../../app/i18n";
 import {
   EmptyState,
+  FilterBar,
   LoadingSkeleton,
   PageError,
   PageHeader,
+  PageShell,
+  SearchField,
+  TableRegion,
 } from "../../../components";
+import { rowKeyboardProps } from "../../../components/tableRowKeyboard";
 import { useAuthStore } from "../../auth/store/authStore";
 import { useWorkSchedules } from "../hooks/useWorkSchedules";
 import type { WorkScheduleFilterDto } from "../types/workSchedule.types";
@@ -93,7 +96,7 @@ export function WorkScheduleListPage() {
 
   if (isLoading) {
     return (
-      <Box sx={{ maxWidth: 1400 }}>
+      <PageShell width="list">
         <PageHeader
           title={t("workSchedule.title")}
           subtitle={t("workSchedule.subtitle")}
@@ -103,12 +106,12 @@ export function WorkScheduleListPage() {
           ]}
         />
         <LoadingSkeleton rows={5} columns={isMobile ? 5 : 8} />
-      </Box>
+      </PageShell>
     );
   }
 
   return (
-    <Box sx={{ maxWidth: 1400 }}>
+    <PageShell width="list">
       <PageHeader
         title={t("workSchedule.title")}
         subtitle={t("workSchedule.subtitle")}
@@ -137,30 +140,13 @@ export function WorkScheduleListPage() {
           borderRadius: 3,
         }}
       >
-        <Box
-          sx={{
-            display: "flex",
-            gap: 1.5,
-            p: 2.5,
-            borderBottom: 1,
-            borderColor: "divider",
-            flexWrap: "wrap",
-            alignItems: "center",
-          }}
-        >
-          <TextField
-            size="small"
+        <FilterBar sx={{ alignItems: "center" }}>
+          <SearchField
             placeholder={t("workSchedule.searchPlaceholder")}
             value={nameFilter}
-            onChange={(e) => {
-              setNameFilter(e.target.value);
+            onChange={(value) => {
+              setNameFilter(value);
               setPage(0);
-            }}
-            sx={{
-              minWidth: { xs: "100%", sm: 200 },
-              "& .MuiOutlinedInput-root": {
-                backgroundColor: "background.default",
-              },
             }}
           />
 
@@ -185,18 +171,18 @@ export function WorkScheduleListPage() {
             <Button
               variant="outlined"
               onClick={handleResetFilters}
-              sx={{ borderColor: "divider", color: "text.secondary" }}
+              sx={{ color: "text.secondary" }}
             >
               {t("common.clear")}
             </Button>
           )}
 
           {hasActiveFilters && (
-            <Typography variant="body2" sx={{ color: "text.secondary", ml: "auto" }}>
+            <Typography variant="body2" sx={{ color: "text.secondary", ms: "auto" }}>
               {t("workSchedule.resultCount", { count: String(totalCount) })}
             </Typography>
           )}
-        </Box>
+        </FilterBar>
 
         {isError && (
           <Box sx={{ p: 3 }}>
@@ -227,7 +213,7 @@ export function WorkScheduleListPage() {
 
         {!isLoading && !isError && allSchedules.length > 0 && (
           <>
-            <TableContainer sx={{ overflowX: "auto" }}>
+            <TableRegion label={t("workSchedule.title")}>
               <Table
                 size={isMobile ? "small" : "medium"}
                 sx={{ minWidth: { xs: 600, sm: 900 } }}
@@ -283,6 +269,9 @@ export function WorkScheduleListPage() {
                         cursor: "pointer",
                         "&:hover": { backgroundColor: "action.hover" },
                       }}
+                      {...rowKeyboardProps(() =>
+                        void navigate(`/work-schedules/${schedule.id}`),
+                      )}
                       onClick={() =>
                         void navigate(`/work-schedules/${schedule.id}`)
                       }
@@ -317,7 +306,7 @@ export function WorkScheduleListPage() {
                           ) : (
                             <Typography
                               variant="body2"
-                              sx={{ color: "text.disabled", fontStyle: "italic" }}
+                              sx={{ color: "text.secondary", fontStyle: "italic" }}
                             >
                               {t("workSchedule.optional")}
                             </Typography>
@@ -355,7 +344,7 @@ export function WorkScheduleListPage() {
                             sx={{ fontWeight: 500, fontSize: "0.6875rem", height: 22 }}
                           />
                         ) : (
-                          <Typography variant="body2" sx={{ color: "text.disabled" }}>
+                          <Typography variant="body2" sx={{ color: "text.secondary" }}>
                             —
                           </Typography>
                         )}
@@ -364,7 +353,7 @@ export function WorkScheduleListPage() {
                         <Typography
                           variant="body2"
                           sx={{
-                            color: schedule.employeeCount > 0 ? "text.primary" : "text.disabled",
+                            color: schedule.employeeCount > 0 ? "text.primary" : "text.secondary",
                             fontWeight: schedule.employeeCount > 0 ? 500 : 400,
                           }}
                         >
@@ -389,7 +378,7 @@ export function WorkScheduleListPage() {
                   ))}
                 </TableBody>
               </Table>
-            </TableContainer>
+            </TableRegion>
             <TablePagination
               component="div"
               count={totalCount}
@@ -402,6 +391,6 @@ export function WorkScheduleListPage() {
           </>
         )}
       </Card>
-    </Box>
+    </PageShell>
   );
 }

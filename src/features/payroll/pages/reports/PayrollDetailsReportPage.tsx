@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 
 import Assessment from "@mui/icons-material/Assessment";
 import FileDownload from "@mui/icons-material/FileDownload";
 import PictureAsPdf from "@mui/icons-material/PictureAsPdf";
+import Refresh from "@mui/icons-material/Refresh";
 import Search from "@mui/icons-material/Search";
 import {
   Box,
@@ -17,30 +18,25 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   Typography,
   useMediaQuery,
   useTheme,
 } from "@mui/material";
-import { useNavigate } from "react-router-dom";
 
 import { hasPermission, permissions } from "../../../../app/authorization";
 import { useTranslation } from "../../../../app/i18n";
 import { useSnackbar } from "../../../../app/providers/SnackbarContext";
-import {
-  EmptyState,
-  LoadingSkeleton,
-  PageError,
-  PageHeader,
-} from "../../../../components";
+import { AccessDenied, DetailRow, EmptyState, FilterBar, LoadingSkeleton, PageError, PageHeader, PageShell, TableRegion } from "../../../../components";
 import { useAuthStore } from "../../../auth/store/authStore";
-import { useDepartmentLookup } from "../../../employee/hooks/useDepartmentLookup";
+import { getApiErrorMessage, getApiErrorMessageAsync } from "../../../../services/api/apiError";
+import { getLookupFilterState, LookupFilterNotices } from "../../components/LookupFilterNotices";
 import { usePayrollPeriods } from "../../hooks/usePayrollPeriods";
+import { usePayrollsByPeriod } from "../../hooks/usePayrollsByPeriod";
 import { usePayrollDetailsReport } from "../../hooks/usePayrollDetailsReport";
 import { PayrollStatus } from "../../types/payroll.types";
-import { formatCurrency, PAYROLL_STATUS_KEYS, getPayrollStatusVariant } from "../../utils/payrollUtils";
+import { formatCurrency, getPayrollStatusKey, getPayrollStatusVariant } from "../../utils/payrollUtils";
 import {
   handleExportPayrollDetailsExcel,
   handleExportPayrollDetailsPdf,
@@ -58,75 +54,94 @@ export function PayrollDetailsReportPage() {
   const { t } = useTranslation();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
-  const navigate = useNavigate();
   const { showError, showSuccess } = useSnackbar();
   const { currentUser } = useAuthStore();
+  const tableTitleId = useId();
+  const itemsTitleId = useId();
 
   const canView = hasPermission(currentUser?.permissions, permissions.payroll.view);
+  const canExportBankDetails = hasPermission(
+    currentUser?.permissions,
+    permissions.bankDetails.export,
+  );
 
-  const { data: periodsData } = usePayrollPeriods();
-  const periods = periodsData?.data ?? [];
-  const { data: departmentData } = useDepartmentLookup();
-  const departments = departmentData?.data ?? [];
+  const periodsQuery = usePayrollPeriods({ enabled: canView });
+  const periods = periodsQuery.data?.data ?? [];
 
   const [periodId, setPeriodId] = useState<string>("");
-  const [departmentId, setDepartmentId] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<string>("");
+  const [payrollId, setPayrollId] = useState<string>("");
 
   const [appliedPeriodId, setAppliedPeriodId] = useState<number>(0);
-  const [appliedDepartmentId, setAppliedDepartmentId] = useState<number | undefined>(undefined);
-  const [appliedStatus, setAppliedStatus] = useState<PayrollStatus | undefined>(undefined);
+  const [appliedPayrollId, setAppliedPayrollId] = useState<number>(0);
 
   const [exporting, setExporting] = useState(false);
 
-  const filter = useMemo(
-    () => ({
-      payrollPeriodId: appliedPeriodId,
-      departmentId: appliedDepartmentId,
-      status: appliedStatus,
-    }),
-    [appliedPeriodId, appliedDepartmentId, appliedStatus],
+  const draftPeriodId = periodId ? Number(periodId) : 0;
+  const payrollsQuery = usePayrollsByPeriod(
+    draftPeriodId,
+    canView && draftPeriodId > 0,
   );
+  const payrollsData = payrollsQuery.data;
+  const payrollsLoading = payrollsQuery.isLoading;
+  const payrolls = useMemo(() => {
+    const rows = payrollsData?.data ?? [];
+    if (!statusFilter) return rows;
+    return rows.filter((p) => String(p.status) === statusFilter);
+  }, [payrollsData, statusFilter]);
 
-  const { data, isLoading, isError, error: errorObj } = usePayrollDetailsReport(filter);
-  const items = data?.data ?? [];
+  const filter = useMemo(() => ({ payrollId: appliedPayrollId }), [appliedPayrollId]);
+
+  const { data, isLoading, isError, error: errorObj, refetch } = usePayrollDetailsReport(filter, canView);
+  const details = data?.data;
 
   function handleApplyFilters() {
-    setAppliedPeriodId(periodId ? Number(periodId) : 0);
-    setAppliedDepartmentId(departmentId ? Number(departmentId) : undefined);
-    setAppliedStatus(statusFilter ? Number(statusFilter) as PayrollStatus : undefined);
+    const selectedId = payrollId ? Number(payrollId) : 0;
+    const selectedIsValid =
+      selectedId > 0 &&
+      payrolls.some((p) => p.id === selectedId);
+
+    setAppliedPeriodId(draftPeriodId);
+    setAppliedPayrollId(selectedIsValid ? selectedId : 0);
   }
 
   function handleResetFilters() {
     setPeriodId("");
-    setDepartmentId("");
     setStatusFilter("");
+    setPayrollId("");
     setAppliedPeriodId(0);
-    setAppliedDepartmentId(undefined);
-    setAppliedStatus(undefined);
+    setAppliedPayrollId(0);
   }
 
   async function handleExportXlsx() {
-    if (exporting || appliedPeriodId === 0) return;
+    if (!canExportBankDetails || exporting || appliedPayrollId === 0 || data === undefined) return;
+    if (!details) {
+      showError(t("payrollReports.noRecordsForExport"));
+      return;
+    }
     setExporting(true);
     try {
       await handleExportPayrollDetailsExcel(filter);
       showSuccess(t("payrollReports.exportSuccess"));
-    } catch {
-      showError(t("payrollReports.exportFailed"));
+    } catch (error) {
+      showError(await getApiErrorMessageAsync(error, t("payrollReports.exportFailed")));
     } finally {
       setExporting(false);
     }
   }
 
   async function handleExportPdf() {
-    if (exporting || appliedPeriodId === 0) return;
+    if (!canExportBankDetails || exporting || appliedPayrollId === 0 || data === undefined) return;
+    if (!details) {
+      showError(t("payrollReports.noRecordsForExport"));
+      return;
+    }
     setExporting(true);
     try {
       await handleExportPayrollDetailsPdf(filter);
       showSuccess(t("payrollReports.exportSuccess"));
-    } catch {
-      showError(t("payrollReports.exportFailed"));
+    } catch (error) {
+      showError(await getApiErrorMessageAsync(error, t("payrollReports.exportFailed")));
     } finally {
       setExporting(false);
     }
@@ -134,8 +149,9 @@ export function PayrollDetailsReportPage() {
 
   if (!canView) {
     return (
-      <Box sx={{ maxWidth: 1400 }}>
+      <PageShell>
         <PageHeader
+          titleId={tableTitleId}
           title={t("payrollReports.detailsTitle")}
           breadcrumbs={[
             { label: t("common.home"), to: "/dashboard" },
@@ -143,14 +159,15 @@ export function PayrollDetailsReportPage() {
             { label: t("payrollReports.detailsTitle") },
           ]}
         />
-        <EmptyState title={t("common.accessDenied")} description={t("common.noPermission")} />
-      </Box>
+        <AccessDenied />
+      </PageShell>
     );
   }
 
   return (
-    <Box sx={{ maxWidth: 1400 }}>
+    <PageShell>
       <PageHeader
+        titleId={tableTitleId}
         title={t("payrollReports.detailsTitle")}
         subtitle={t("payrollReports.detailsDescription")}
         breadcrumbs={[
@@ -159,13 +176,25 @@ export function PayrollDetailsReportPage() {
           { label: t("payrollReports.detailsTitle") },
         ]}
         actions={
-          <Box sx={{ display: "flex", gap: 1 }}>
+          <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
             <Button
               variant="outlined"
               size="small"
+              startIcon={<Refresh />}
+              onClick={() => void refetch()}
+              disabled={isLoading || appliedPayrollId === 0}
+              aria-label={t("common.refresh")}
+            >
+              {t("common.refresh")}
+            </Button>
+            <Button
+              variant="outlined"
+              size="small"
+              aria-busy={exporting}
               startIcon={exporting ? <CircularProgress size={16} /> : <FileDownload />}
               onClick={handleExportXlsx}
-              disabled={exporting || appliedPeriodId === 0 || items.length === 0}
+              disabled={!canExportBankDetails || exporting || appliedPayrollId === 0 || data === undefined}
+              title={!canExportBankDetails ? t("common.noPermission") : undefined}
             >
               {t("payrollReports.exportExcel")}
             </Button>
@@ -173,11 +202,13 @@ export function PayrollDetailsReportPage() {
               variant="outlined"
               size="small"
               color="error"
+              aria-busy={exporting}
               startIcon={exporting ? <CircularProgress size={16} /> : <PictureAsPdf />}
               onClick={handleExportPdf}
-              disabled={exporting || appliedPeriodId === 0 || items.length === 0}
+              disabled={!canExportBankDetails || exporting || appliedPayrollId === 0 || data === undefined}
+              title={!canExportBankDetails ? t("common.noPermission") : undefined}
             >
-              PDF
+              {t("payrollReports.exportPdf")}
             </Button>
           </Box>
         }
@@ -188,46 +219,45 @@ export function PayrollDetailsReportPage() {
         elevation={0}
         sx={{ border: 1, borderColor: "divider", borderRadius: 3, mb: 2 }}
       >
-        <Box
-          sx={{
-            display: "flex",
-            gap: 1.5,
-            p: 2.5,
-            borderBottom: 1,
-            borderColor: "divider",
-            flexWrap: "wrap",
-            alignItems: "center",
-          }}
-        >
+        <FilterBar sx={{ alignItems: "center" }} label={t("payrollReports.detailsTitle")} actions={
+          <>
+            <Button
+              variant="outlined"
+              size="small"
+              onClick={handleResetFilters}
+              sx={{ color: "text.secondary" }}
+            >
+              {t("common.clear")}
+            </Button>
+            <Button
+              variant="contained"
+              size="small"
+              onClick={handleApplyFilters}
+              startIcon={<Search />}
+              disabled={draftPeriodId === 0 || !payrollId}
+            >
+              {t("common.apply")}
+            </Button>
+          </>
+        }>
           <FormControl size="small" sx={{ minWidth: 160 }}>
             <InputLabel>{t("payroll.period")}</InputLabel>
             <Select
               value={periodId}
               label={t("payroll.period")}
-              onChange={(e) => setPeriodId(e.target.value)}
+              onChange={(e) => {
+                setPeriodId(e.target.value);
+                setPayrollId("");
+              }}
               sx={{ backgroundColor: "background.default" }}
             >
               <MenuItem value="">{t("common.all")}</MenuItem>
+              {periodsQuery.isSuccess && periods.length === 0 && (
+                <MenuItem disabled>{t("common.noData")}</MenuItem>
+              )}
               {periods.map((p) => (
                 <MenuItem key={p.id} value={String(p.id)}>
                   {p.startDate} - {p.endDate}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-
-          <FormControl size="small" sx={{ minWidth: 140 }}>
-            <InputLabel>{t("payroll.department")}</InputLabel>
-            <Select
-              value={departmentId}
-              label={t("payroll.department")}
-              onChange={(e) => setDepartmentId(e.target.value)}
-              sx={{ backgroundColor: "background.default" }}
-            >
-              <MenuItem value="">{t("common.all")}</MenuItem>
-              {departments.map((d) => (
-                <MenuItem key={d.value} value={d.value}>
-                  {d.text}
                 </MenuItem>
               ))}
             </Select>
@@ -249,28 +279,51 @@ export function PayrollDetailsReportPage() {
             </Select>
           </FormControl>
 
-          <Box sx={{ display: "flex", gap: 1, ml: { xs: 0, sm: "auto" } }}>
-            <Button
-              variant="outlined"
-              size="small"
-              onClick={handleResetFilters}
-              sx={{ borderColor: "divider", color: "text.secondary" }}
+          <FormControl size="small" sx={{ minWidth: 220 }} disabled={draftPeriodId === 0}>
+            <InputLabel>{t("payroll.employee")}</InputLabel>
+            <Select
+              value={payrollId}
+              label={t("payroll.employee")}
+              onChange={(e) => setPayrollId(e.target.value)}
+              sx={{ backgroundColor: "background.default" }}
             >
-              {t("common.clear")}
-            </Button>
-            <Button
-              variant="contained"
-              size="small"
-              onClick={handleApplyFilters}
-              startIcon={<Search />}
-            >
-              {t("common.apply")}
-            </Button>
-          </Box>
-        </Box>
+              <MenuItem value="">
+                {payrollsLoading ? t("common.loading") : t("common.all")}
+              </MenuItem>
+              {draftPeriodId > 0 && payrollsQuery.isSuccess && payrolls.length === 0 && (
+                <MenuItem disabled>{t("common.noData")}</MenuItem>
+              )}
+              {payrolls.map((p) => (
+                <MenuItem key={p.id} value={String(p.id)}>
+                  {p.employeeName} — {p.periodName}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+
+        </FilterBar>
+
+        <LookupFilterNotices
+          items={[
+            {
+              label: t("payroll.period"),
+              state: getLookupFilterState(periodsQuery, canView),
+              onRetry: () => void periodsQuery.refetch(),
+            },
+            ...(draftPeriodId > 0
+              ? [
+                  {
+                    label: t("payroll.employee"),
+                    state: getLookupFilterState(payrollsQuery, canView),
+                    onRetry: () => void payrollsQuery.refetch(),
+                  },
+                ]
+              : []),
+          ]}
+        />
       </Card>
 
-      {/* ── Table ── */}
+      {/* ── Details ── */}
       <Card
         elevation={0}
         sx={{ border: 1, borderColor: "divider", borderRadius: 3 }}
@@ -285,114 +338,124 @@ export function PayrollDetailsReportPage() {
           </Box>
         )}
 
-        {appliedPeriodId > 0 && isLoading && <LoadingSkeleton rows={5} columns={9} />}
-
-        {appliedPeriodId > 0 && isError && (
+        {appliedPeriodId > 0 && appliedPayrollId === 0 && !payrollsLoading && (
           <Box sx={{ p: 3 }}>
-            <PageError message={errorObj?.message ?? t("payroll.loadError")} />
+            <EmptyState
+              icon={<Assessment sx={{ fontSize: "3rem" }} />}
+              title={t("payrollReports.selectPayroll")}
+              description={t("payrollReports.selectPayrollDescription")}
+            />
           </Box>
         )}
 
-        {appliedPeriodId > 0 && !isLoading && !isError && items.length === 0 && (
-          <EmptyState
-            icon={<Assessment sx={{ fontSize: "3rem" }} />}
-            title={t("payrollReports.noData")}
-            description={t("payrollReports.noDataDescription")}
-          />
+        {appliedPeriodId > 0 && appliedPayrollId === 0 && payrollsLoading && (
+          <LoadingSkeleton rows={3} columns={3} />
         )}
 
-        {appliedPeriodId > 0 && !isLoading && !isError && items.length > 0 && (
-          <TableContainer sx={{ overflowX: "auto" }}>
-            <Table size={isMobile ? "small" : "medium"} sx={{ minWidth: { xs: 700, sm: 1200 } }}>
-              <TableHead>
-                <TableRow>
-                  <TableCell>{t("payroll.employee")}</TableCell>
-                  <TableCell>{t("payroll.department")}</TableCell>
-                  <TableCell>{t("payrollReports.position")}</TableCell>
-                  <TableCell>{t("payroll.period")}</TableCell>
-                  <TableCell align="right">{t("payroll.basicSalary")}</TableCell>
-                  <TableCell align="right">{t("payroll.grossSalary")}</TableCell>
-                  <TableCell align="right">{t("payroll.totalAllowances")}</TableCell>
-                  <TableCell align="right">{t("payroll.totalOvertime")}</TableCell>
-                  <TableCell align="right">{t("payroll.totalDeductions")}</TableCell>
-                  <TableCell align="right">{t("payroll.netSalary")}</TableCell>
-                  <TableCell>{t("payroll.status")}</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {items.map((item) => (
-                  <TableRow
-                    key={item.id}
-                    hover
-                    sx={{ cursor: "pointer" }}
-                    onClick={() => navigate(`/payroll/${item.id}`)}
-                  >
-                    <TableCell>
-                      <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                        {item.employeeName}
-                      </Typography>
-                    </TableCell>
-                    <TableCell>
-                      <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                        {item.departmentName}
-                      </Typography>
-                    </TableCell>
-                    <TableCell>
-                      <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                        {item.positionName}
-                      </Typography>
-                    </TableCell>
-                    <TableCell>
-                      <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                        {item.periodName}
-                      </Typography>
-                    </TableCell>
-                    <TableCell align="right">
-                      <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums" }}>
-                        {formatCurrency(item.basicSalary)}
-                      </Typography>
-                    </TableCell>
-                    <TableCell align="right">
-                      <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums" }}>
-                        {formatCurrency(item.grossSalary)}
-                      </Typography>
-                    </TableCell>
-                    <TableCell align="right">
-                      <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums", color: "success.main" }}>
-                        {formatCurrency(item.totalAllowances)}
-                      </Typography>
-                    </TableCell>
-                    <TableCell align="right">
-                      <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums", color: "info.main" }}>
-                        {formatCurrency(item.totalOvertime)}
-                      </Typography>
-                    </TableCell>
-                    <TableCell align="right">
-                      <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums", color: "error.main" }}>
-                        {formatCurrency(item.totalDeductions)}
-                      </Typography>
-                    </TableCell>
-                    <TableCell align="right">
-                      <Typography variant="body2" sx={{ fontWeight: 600, fontVariantNumeric: "tabular-nums", color: "primary.main" }}>
-                        {formatCurrency(item.netSalary)}
-                      </Typography>
-                    </TableCell>
-                    <TableCell>
-                      <Chip
-                        label={t(PAYROLL_STATUS_KEYS[item.status] ?? "payroll.statusDraft")}
-                        size="small"
-                        color={getPayrollStatusVariant(item.status)}
-                        variant="outlined"
-                        sx={{ fontWeight: 500, fontSize: "0.6875rem", height: 22 }}
-                      />
-                    </TableCell>
+        {appliedPayrollId > 0 && isLoading && <LoadingSkeleton rows={5} columns={3} />}
+
+        {appliedPayrollId > 0 && isError && (
+          <Box sx={{ p: 3 }}>
+            <PageError
+              message={getApiErrorMessage(errorObj, t("payroll.loadError"))}
+              action={
+                <Button
+                  variant="outlined"
+                  size="small"
+                  onClick={() => void refetch()}
+                  aria-label={t("common.refresh")}
+                >
+                  {t("common.refresh")}
+                </Button>
+              }
+            />
+          </Box>
+        )}
+
+        {appliedPayrollId > 0 && !isLoading && !isError && !details && (
+          <Box sx={{ p: 3 }}>
+            <EmptyState
+              icon={<Assessment sx={{ fontSize: "3rem" }} />}
+              title={t("payrollReports.noData")}
+              description={t("payrollReports.noDataDescription")}
+            />
+          </Box>
+        )}
+
+        {appliedPayrollId > 0 && !isLoading && !isError && details && (
+          <Box sx={{ p: 3 }}>
+            <Box sx={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 2, mb: 3 }}>
+              <DetailRow label={t("payroll.employee")} value={details.employeeName} />
+              <DetailRow label={t("payroll.department")} value={details.department} />
+              <DetailRow label={t("payroll.period")} value={details.period} />
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                  {t("payroll.status")}
+                </Typography>
+                <Chip
+                  label={t(getPayrollStatusKey(details.status) ?? "payroll.statusDraft")}
+                  size="small"
+                  color={getPayrollStatusVariant(details.status)}
+                  variant="outlined"
+                />
+              </Box>
+            </Box>
+
+            <Box sx={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(5, 1fr)", gap: 2, mb: 3 }}>
+              <DetailRow label={t("payroll.grossSalary")} value={formatCurrency(details.grossSalary)} />
+              <DetailRow label={t("payroll.totalAllowances")} value={formatCurrency(details.totalAllowances)} />
+              <DetailRow label={t("payroll.totalOvertime")} value={formatCurrency(details.totalOvertime)} />
+              <DetailRow label={t("payroll.totalDeductions")} value={formatCurrency(details.totalDeductions)} />
+              <DetailRow label={t("payroll.netSalary")} value={formatCurrency(details.netSalary)} />
+            </Box>
+
+            <Typography id={itemsTitleId} variant="h6" sx={{ fontWeight: 600, fontSize: "0.9375rem", mb: 2 }}>
+              {t("payrollReports.detailsTitle")}
+            </Typography>
+            <TableRegion labelId={itemsTitleId}>
+              <Table size={isMobile ? "small" : "medium"} sx={{ minWidth: { xs: 400, sm: 600 } }}>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>{t("payrollReports.componentName")}</TableCell>
+                    <TableCell>{t("payrollReports.componentType")}</TableCell>
+                    <TableCell align="right">{t("payrollReports.amount")}</TableCell>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
+                </TableHead>
+                <TableBody>
+                  {details.items.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={3}>
+                        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                          {t("payrollReports.noData")}
+                        </Typography>
+                      </TableCell>
+                    </TableRow>
+                  )}
+                  {details.items.map((item, index) => (
+                    <TableRow key={`${item.salaryComponentId}-${index}`}>
+                      <TableCell>
+                        <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                          {item.componentName}
+                        </Typography>
+                      </TableCell>
+                      <TableCell>
+                        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                          {item.type}
+                        </Typography>
+                      </TableCell>
+                      <TableCell align="right">
+                        <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums" }}>
+                          {formatCurrency(item.amount)}
+                        </Typography>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableRegion>
+          </Box>
         )}
       </Card>
-    </Box>
+    </PageShell>
   );
 }

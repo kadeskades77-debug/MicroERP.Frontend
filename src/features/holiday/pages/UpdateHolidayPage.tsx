@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import {
   Box,
@@ -21,12 +21,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { hasPermission, permissions } from "../../../app/authorization";
 import { useTranslation } from "../../../app/i18n";
 import { useSnackbar } from "../../../app/providers/SnackbarContext";
-import {
-  PageError,
-  PageHeader,
-  PageLoading,
-  SectionCard,
-} from "../../../components";
+import { AccessDenied, FormError, PageError, PageHeader, PageLoading, PageShell, SectionCard } from "../../../components";
 import { useAuthStore } from "../../auth/store/authStore";
 import { useHoliday } from "../hooks/useHoliday";
 import { useUpdateHoliday } from "../hooks/useUpdateHoliday";
@@ -53,6 +48,7 @@ export function UpdateHolidayPage() {
 
   const { data, isLoading, isError, error } = useHoliday(holidayId);
   const updateMutation = useUpdateHoliday();
+  const [serverError, setServerError] = useState("");
 
   const canUpdate = hasPermission(
     currentUser?.permissions,
@@ -95,7 +91,7 @@ export function UpdateHolidayPage() {
 
   if (!canUpdate) {
     return (
-      <Box sx={{ maxWidth: 800 }}>
+      <PageShell width="narrow">
         <PageHeader
           title={t("holiday.editTitle")}
           breadcrumbs={[
@@ -104,12 +100,8 @@ export function UpdateHolidayPage() {
             { label: t("holiday.editTitle") },
           ]}
         />
-        <SectionCard sx={{ p: 4, textAlign: "center" }}>
-          <Typography variant="body1" color="text.secondary">
-            {t("common.accessDenied")}
-          </Typography>
-        </SectionCard>
-      </Box>
+        <SectionCard><AccessDenied /></SectionCard>
+      </PageShell>
     );
   }
 
@@ -120,6 +112,7 @@ export function UpdateHolidayPage() {
     );
 
   function onSubmit(data: UpdateHolidayFormData) {
+    setServerError("");
     updateMutation.mutate(
       {
         id: holidayId,
@@ -138,18 +131,22 @@ export function UpdateHolidayPage() {
             showSuccess(t("holiday.updateSuccess"));
             void navigate(`/holidays/${holidayId}`);
           } else {
-            showError(result.message || t("holiday.updateError"));
+            const msg = result.message || t("holiday.updateError");
+            setServerError(msg);
+            showError(msg);
           }
         },
         onError: () => {
-          showError(t("holiday.updateError"));
+          const msg = t("holiday.updateError");
+          setServerError(msg);
+          showError(msg);
         },
       },
     );
   }
 
   return (
-    <Box sx={{ maxWidth: 800 }}>
+    <PageShell width="narrow">
       <PageHeader
         title={t("holiday.editTitle")}
         subtitle={holiday.name}
@@ -162,6 +159,7 @@ export function UpdateHolidayPage() {
       />
 
       <form onSubmit={handleSubmit(onSubmit)}>
+        {serverError && <FormError message={serverError} />}
         <SectionCard sx={{ mb: 3 }}>
           <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 600 }}>
             {t("holiday.details")}
@@ -277,7 +275,7 @@ export function UpdateHolidayPage() {
           <Button
             variant="outlined"
             onClick={() => void navigate(`/holidays/${holidayId}`)}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
+            sx={{ color: "text.secondary" }}
           >
             {t("common.cancel")}
           </Button>
@@ -295,6 +293,6 @@ export function UpdateHolidayPage() {
           </Button>
         </Box>
       </form>
-    </Box>
+    </PageShell>
   );
 }

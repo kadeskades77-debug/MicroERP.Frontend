@@ -1,6 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
-  Alert,
   Box,
   Button,
   Checkbox,
@@ -15,13 +14,21 @@ import {
   Typography,
 } from "@mui/material";
 import { useEffect, useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { useNavigate, useParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { hasPermission, permissions } from "../../../../app/authorization";
 import { useTranslation } from "../../../../app/i18n";
 import { useSnackbar } from "../../../../app/providers/SnackbarContext";
-import { PageHeader, PageLoading, SectionCard } from "../../../../components";
+import {
+  AccessDenied,
+  FormError,
+  PageHeader,
+  PageLoading,
+  PageShell,
+  SectionCard,
+} from "../../../../components";
 import { useAuthStore } from "../../../auth/store/authStore";
 import {
   getSalaryComponent,
@@ -32,10 +39,12 @@ import {
   type UpdateSalaryComponentFormData,
 } from "../schemas/salaryComponentSchema";
 import { CalculationType, SalaryComponentType } from "../types/salaryComponent.types";
+import { payrollKeys } from "../../query-keys";
 
 export function UpdateSalaryComponentPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { id } = useParams<{ id: string }>();
   const { showError } = useSnackbar();
   const { currentUser } = useAuthStore();
@@ -56,7 +65,7 @@ export function UpdateSalaryComponentPage() {
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     setValue,
     reset,
     formState: { errors },
@@ -64,8 +73,11 @@ export function UpdateSalaryComponentPage() {
     resolver: zodResolver(schema),
   });
 
-  const watchType = watch("type");
-  const watchCalculationType = watch("calculationType");
+  const watchType = useWatch({ control, name: "type" });
+  const watchCalculationType = useWatch({
+    control,
+    name: "calculationType",
+  });
 
   useEffect(() => {
     if (!componentId) return;
@@ -77,8 +89,9 @@ export function UpdateSalaryComponentPage() {
             nameAr: result.data.nameAr,
             nameEn: result.data.nameEn,
             code: result.data.code,
-            type: result.data.type,
-            calculationType: result.data.calculationType,
+            type: result.data.type ?? SalaryComponentType.Allowance,
+            calculationType:
+              result.data.calculationType ?? CalculationType.FixedAmount,
             isTaxable: result.data.isTaxable,
             isAttendanceRelated: result.data.isAttendanceRelated,
             isDefault: result.data.isDefault,
@@ -102,6 +115,9 @@ export function UpdateSalaryComponentPage() {
     try {
       const result = await updateSalaryComponent(componentId, data);
       if (result.success) {
+        void queryClient.invalidateQueries({
+          queryKey: payrollKeys.auditHistoryRoot(),
+        });
         navigate("/payroll/salary-components");
       } else {
         setServerError(result.message);
@@ -120,7 +136,7 @@ export function UpdateSalaryComponentPage() {
 
   if (loadError) {
     return (
-      <Box sx={{ maxWidth: 900 }}>
+      <PageShell width="form">
         <PageHeader
           title={t("salaryComponent.editTitle")}
           subtitle={t("salaryComponent.editSubtitle")}
@@ -130,16 +146,14 @@ export function UpdateSalaryComponentPage() {
             { label: t("salaryComponent.editTitle") },
           ]}
         />
-        <Alert severity="error" sx={{ borderRadius: 2 }}>
-          {loadError}
-        </Alert>
-      </Box>
+        <FormError message={loadError} />
+      </PageShell>
     );
   }
 
   if (!canUpdate) {
     return (
-      <Box sx={{ maxWidth: 900 }}>
+      <PageShell width="form">
         <PageHeader
           title={t("salaryComponent.editTitle")}
           subtitle={t("salaryComponent.editSubtitle")}
@@ -150,27 +164,19 @@ export function UpdateSalaryComponentPage() {
           ]}
         />
         <SectionCard>
-          <Box sx={{ py: 6, textAlign: "center" }}>
-            <Typography variant="h6" sx={{ color: "text.secondary", mb: 1 }}>
-              {t("common.accessDenied")}
-            </Typography>
-            <Typography variant="body2" sx={{ color: "text.secondary", mb: 3 }}>
-              {t("salaryComponent.noPermissionToUpdate")}
-            </Typography>
-            <Button
+          <AccessDenied action={<Button
               variant="contained"
               onClick={() => navigate("/payroll/salary-components")}
             >
               {t("common.back")}
-            </Button>
-          </Box>
+            </Button>} />
         </SectionCard>
-      </Box>
+      </PageShell>
     );
   }
 
   return (
-    <Box sx={{ maxWidth: 900 }}>
+    <PageShell width="form">
       <PageHeader
         title={t("salaryComponent.editTitle")}
         subtitle={t("salaryComponent.editSubtitle")}
@@ -184,7 +190,7 @@ export function UpdateSalaryComponentPage() {
             variant="outlined"
             onClick={() => navigate("/payroll/salary-components")}
             disabled={isSubmitting}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
+            sx={{ color: "text.secondary" }}
           >
             {t("common.cancel")}
           </Button>
@@ -192,11 +198,7 @@ export function UpdateSalaryComponentPage() {
       />
 
       <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate>
-        {serverError && (
-          <Alert severity="error" sx={{ mb: 3, borderRadius: 2 }}>
-            {serverError}
-          </Alert>
-        )}
+        {serverError && <FormError message={serverError} />}
 
         <SectionCard
           title={t("salaryComponent.componentInformation")}
@@ -219,7 +221,7 @@ export function UpdateSalaryComponentPage() {
                 <Select
                   value={watchType ?? ""}
                   label={t("salaryComponent.type")}
-                  onChange={(e) => setValue("type", e.target.value as number)}
+                  onChange={(e) => setValue("type", e.target.value)}
                   disabled={isSubmitting}
                 >
                   <MenuItem value={SalaryComponentType.Basic}>
@@ -233,7 +235,7 @@ export function UpdateSalaryComponentPage() {
                   </MenuItem>
                 </Select>
                 {errors.type && (
-                  <Typography variant="caption" color="error" sx={{ mt: 0.5, ml: 1.5 }}>
+                  <Typography variant="caption" color="error" sx={{ mt: 0.5, ms: 1.5 }}>
                     {errors.type.message}
                   </Typography>
                 )}
@@ -266,7 +268,7 @@ export function UpdateSalaryComponentPage() {
                   value={watchCalculationType ?? ""}
                   label={t("salaryComponent.calculationType")}
                   onChange={(e) =>
-                    setValue("calculationType", e.target.value as number)
+                    setValue("calculationType", e.target.value)
                   }
                   disabled={isSubmitting}
                 >
@@ -278,7 +280,7 @@ export function UpdateSalaryComponentPage() {
                   </MenuItem>
                 </Select>
                 {errors.calculationType && (
-                  <Typography variant="caption" color="error" sx={{ mt: 0.5, ml: 1.5 }}>
+                  <Typography variant="caption" color="error" sx={{ mt: 0.5, ms: 1.5 }}>
                     {errors.calculationType.message}
                   </Typography>
                 )}
@@ -332,7 +334,7 @@ export function UpdateSalaryComponentPage() {
             variant="outlined"
             onClick={() => navigate("/payroll/salary-components")}
             disabled={isSubmitting}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
+            sx={{ color: "text.secondary" }}
           >
             {t("common.cancel")}
           </Button>
@@ -350,6 +352,6 @@ export function UpdateSalaryComponentPage() {
           </Button>
         </Box>
       </Box>
-    </Box>
+    </PageShell>
   );
 }

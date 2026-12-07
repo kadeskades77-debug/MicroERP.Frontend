@@ -7,7 +7,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   TextField,
@@ -21,14 +20,10 @@ import {
 import { useState } from "react";
 
 import { hasPermission, permissions } from "../../../app/authorization";
-import { useTranslation } from "../../../app/i18n";
+import { formatDateTime, useTranslation } from "../../../app/i18n";
 import { useAuthStore } from "../../auth/store/authStore";
-import {
-  EmptyState,
-  LoadingSkeleton,
-  PageError,
-  PageHeader,
-} from "../../../components";
+import { AccessDenied, EmptyState, FilterBar, LoadingSkeleton, PageError, PageHeader, PageShell, TableRegion } from "../../../components";
+import { rowKeyboardProps } from "../../../components/tableRowKeyboard";
 import { useAuditLogs } from "../hooks/useAuditLogs";
 import { AuditLogDetailDrawer } from "../components/AuditLogDetailDrawer";
 import type { AuditLogFilterDto } from "../types/audit.types";
@@ -129,7 +124,7 @@ export function AuditLogListPage() {
 
   if (!canView) {
     return (
-      <Box sx={{ maxWidth: 1400 }}>
+      <PageShell width="list">
         <PageHeader
           title={t("auditLogs.title")}
           subtitle={t("auditLogs.subtitle")}
@@ -142,21 +137,14 @@ export function AuditLogListPage() {
           elevation={0}
           sx={{ border: 1, borderColor: "divider", borderRadius: 3 }}
         >
-          <Box sx={{ py: 8, textAlign: "center" }}>
-            <Typography variant="h6" sx={{ color: "text.secondary", mb: 1 }}>
-              {t("employee.accessDenied")}
-            </Typography>
-            <Typography variant="body2" sx={{ color: "text.secondary" }}>
-              {t("auditLogs.noPermission")}
-            </Typography>
-          </Box>
+          <AccessDenied />
         </Card>
-      </Box>
+      </PageShell>
     );
   }
 
   return (
-    <Box sx={{ maxWidth: 1400 }}>
+    <PageShell width="list">
       <PageHeader
         title={t("auditLogs.title")}
         subtitle={t("auditLogs.subtitle")}
@@ -174,17 +162,7 @@ export function AuditLogListPage() {
           borderRadius: 3,
         }}
       >
-        <Box
-          sx={{
-            display: "flex",
-            gap: 1.5,
-            p: 2.5,
-            borderBottom: 1,
-            borderColor: "divider",
-            flexWrap: "wrap",
-            alignItems: "flex-end",
-          }}
-        >
+        <FilterBar sx={{ alignItems: "flex-end" }}>
           <TextField
             select
             size="small"
@@ -254,12 +232,12 @@ export function AuditLogListPage() {
               variant="outlined"
               size="small"
               onClick={handleClearFilters}
-              sx={{ borderColor: "divider", color: "text.secondary" }}
+              sx={{ color: "text.secondary" }}
             >
               {t("auditLogs.clearFilters")}
             </Button>
           )}
-        </Box>
+        </FilterBar>
 
         {isLoading && <LoadingSkeleton rows={10} columns={6} />}
 
@@ -278,7 +256,7 @@ export function AuditLogListPage() {
 
         {!isLoading && !isError && items.length > 0 && (
           <>
-            <TableContainer sx={{ overflowX: "auto" }}>
+            <TableRegion label={t("auditLogs.title")}>
               <Table
                 size={isMobile ? "small" : "medium"}
                 sx={{ minWidth: { xs: 600, sm: 800 } }}
@@ -316,11 +294,12 @@ export function AuditLogListPage() {
                       key={log.id}
                       hover
                       sx={{ cursor: "pointer" }}
+                      {...rowKeyboardProps(() => setSelectedId(log.id))}
                       onClick={() => setSelectedId(log.id)}
                     >
                       <TableCell>
                         <Typography variant="body2" sx={{ whiteSpace: "nowrap" }}>
-                          {new Date(log.createdOn).toLocaleString()}
+                          {formatDateTime(log.createdOn)}
                         </Typography>
                       </TableCell>
 
@@ -381,7 +360,7 @@ export function AuditLogListPage() {
                   ))}
                 </TableBody>
               </Table>
-            </TableContainer>
+            </TableRegion>
 
             {totalPages > 1 && (
               <Box
@@ -419,6 +398,6 @@ export function AuditLogListPage() {
         auditLogId={selectedId}
         onClose={() => setSelectedId(null)}
       />
-    </Box>
+    </PageShell>
   );
 }

@@ -6,17 +6,19 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   Tooltip,
   Typography,
+  useMediaQuery,
+  useTheme,
 } from "@mui/material";
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 
 import { hasPermission, permissions } from "../../../app/authorization";
-import { useTranslation } from "../../../app/i18n";
+import { formatNumber, useTranslation } from "../../../app/i18n";
+import { useSnackbar } from "../../../app/providers/SnackbarContext";
+import { getApiErrorMessage } from "../../../services/api/apiError";
 import { useAuthStore } from "../../auth/store/authStore";
 import {
   ConfirmDialog,
@@ -24,24 +26,19 @@ import {
   LoadingSkeleton,
   PageError,
   PageHeader,
+  PageShell,
+  TableRegion,
 } from "../../../components";
 import { useDeletedEmployees } from "../hooks/useDeletedEmployees";
+import { getInitials } from "../utils/photoUtils";
 import { useRestoreEmployee } from "../hooks/useRestoreEmployee";
-import { employeeKeys } from "../query-keys";
-
-function getInitials(name: string) {
-  return name
-    .split(" ")
-    .map((n) => n[0])
-    .join("")
-    .toUpperCase()
-    .slice(0, 2);
-}
 
 export function DeletedEmployeeListPage() {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
   const { currentUser } = useAuthStore();
+  const { showError, showSuccess } = useSnackbar();
   const { data, isLoading, isError, error } = useDeletedEmployees();
   const restoreEmployee = useRestoreEmployee();
 
@@ -67,23 +64,17 @@ export function DeletedEmployeeListPage() {
     if (!employeeToRestore) return;
 
     restoreEmployee.mutate(employeeToRestore.id, {
-      onSuccess: (result) => {
-        if (result.success) {
-          setRestoreDialogOpen(false);
-          setEmployeeToRestore(null);
-          void queryClient.invalidateQueries({
-            queryKey: employeeKeys.deleted(),
-          });
-        } else {
-          setRestoreDialogOpen(false);
-          setEmployeeToRestore(null);
-          alert(result.message || t("employee.restoreError"));
-        }
-      },
-      onError: () => {
+      onSuccess: () => {
         setRestoreDialogOpen(false);
         setEmployeeToRestore(null);
-        alert(t("employee.restoreError"));
+        showSuccess(t("employee.restoreSuccess"));
+      },
+      onError: (mutationError) => {
+        setRestoreDialogOpen(false);
+        setEmployeeToRestore(null);
+        showError(
+          getApiErrorMessage(mutationError, t("employee.restoreError")),
+        );
       },
     });
   }
@@ -94,7 +85,7 @@ export function DeletedEmployeeListPage() {
   }
 
   return (
-    <Box sx={{ maxWidth: 1400 }}>
+    <PageShell width="list">
       <PageHeader
         title={t("employee.deletedTitle")}
         subtitle={t("employee.deletedSubtitle")}
@@ -113,7 +104,9 @@ export function DeletedEmployeeListPage() {
           borderRadius: 3,
         }}
       >
-        {isLoading && <LoadingSkeleton rows={5} columns={7} />}
+        {isLoading && (
+          <LoadingSkeleton rows={5} columns={isMobile ? 4 : 7} />
+        )}
 
         {isError && (
           <Box sx={{ p: 3 }}>
@@ -129,17 +122,33 @@ export function DeletedEmployeeListPage() {
         )}
 
         {!isLoading && !isError && employees.length > 0 && (
-          <TableContainer>
-            <Table>
+          <TableRegion label={t("employee.deletedTitle")}>
+            <Table
+              aria-label={t("employee.deletedTitle")}
+              size={isMobile ? "small" : "medium"}
+              sx={{ minWidth: { xs: 600, sm: 850 } }}
+            >
               <TableHead>
                 <TableRow>
                   <TableCell>{t("employee.fullName")}</TableCell>
-                  <TableCell>{t("employee.email")}</TableCell>
-                  <TableCell>{t("employee.phone")}</TableCell>
+                  {!isMobile && (
+                    <TableCell>{t("employee.email")}</TableCell>
+                  )}
+                  {!isMobile && (
+                    <TableCell>{t("employee.phone")}</TableCell>
+                  )}
                   <TableCell>{t("employee.departmentName")}</TableCell>
-                  <TableCell>{t("employee.positionName")}</TableCell>
-                  <TableCell align="right">{t("employee.salary")}</TableCell>
-                  <TableCell align="right">{t("employee.actions")}</TableCell>
+                  {!isMobile && (
+                    <TableCell>{t("employee.positionName")}</TableCell>
+                  )}
+                  <TableCell sx={{ textAlign: "end" }}>
+                    {t("employee.salary")}
+                  </TableCell>
+                  <TableCell
+                    sx={{ textAlign: "end", width: { xs: 100, md: 120 } }}
+                  >
+                    {t("employee.actions")}
+                  </TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -153,13 +162,13 @@ export function DeletedEmployeeListPage() {
                             height: 36,
                             fontSize: "0.8125rem",
                             fontWeight: 600,
-                            bgcolor: "grey.300",
-                            color: "grey.600",
+                            bgcolor: "action.hover",
+                            color: "text.secondary",
                           }}
                         >
                           {getInitials(emp.fullName)}
                         </Avatar>
-                        <Box>
+                        <Box sx={{ minWidth: 0 }}>
                           <Typography
                             variant="body2"
                             sx={{ fontWeight: 600, lineHeight: 1.3 }}
@@ -175,28 +184,42 @@ export function DeletedEmployeeListPage() {
                         </Box>
                       </Box>
                     </TableCell>
-                    <TableCell>
-                      <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                        {emp.email ?? "—"}
-                      </Typography>
-                    </TableCell>
-                    <TableCell>
-                      <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                        {emp.phone}
-                      </Typography>
-                    </TableCell>
+                    {!isMobile && (
+                      <TableCell>
+                        <Typography
+                          variant="body2"
+                          sx={{
+                            color: "text.secondary",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {emp.email ?? "—"}
+                        </Typography>
+                      </TableCell>
+                    )}
+                    {!isMobile && (
+                      <TableCell>
+                        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                          {emp.phone}
+                        </Typography>
+                      </TableCell>
+                    )}
                     <TableCell>{emp.departmentName}</TableCell>
-                    <TableCell>
-                      <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                        {emp.positionName ?? "—"}
-                      </Typography>
-                    </TableCell>
-                    <TableCell align="right">
+                    {!isMobile && (
+                      <TableCell>
+                        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                          {emp.positionName ?? "—"}
+                        </Typography>
+                      </TableCell>
+                    )}
+                    <TableCell sx={{ textAlign: "end" }}>
                       <Typography variant="body2" sx={{ fontWeight: 500, fontVariantNumeric: "tabular-nums" }}>
-                        {emp.salary.toLocaleString()}
+                        {formatNumber(emp.salary)}
                       </Typography>
                     </TableCell>
-                    <TableCell align="right">
+                    <TableCell sx={{ textAlign: "end" }}>
                       {canRestore && (
                         <Tooltip title={t("employee.restore")}>
                           <Button
@@ -217,7 +240,7 @@ export function DeletedEmployeeListPage() {
                 ))}
               </TableBody>
             </Table>
-          </TableContainer>
+          </TableRegion>
         )}
       </Card>
 
@@ -232,6 +255,6 @@ export function DeletedEmployeeListPage() {
         onConfirm={handleRestoreConfirm}
         onCancel={handleRestoreCancel}
       />
-    </Box>
+    </PageShell>
   );
 }

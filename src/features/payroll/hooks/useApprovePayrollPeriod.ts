@@ -15,6 +15,9 @@ export function useApprovePayrollPeriod() {
       void queryClient.invalidateQueries({
         queryKey: payrollKeys.byPeriod(periodId),
       });
+      void queryClient.invalidateQueries({
+        queryKey: payrollKeys.auditHistoryRoot(),
+      });
     },
   });
 }

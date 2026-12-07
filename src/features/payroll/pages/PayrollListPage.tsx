@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 
+import Cancel from "@mui/icons-material/Cancel";
 import CheckCircle from "@mui/icons-material/CheckCircle";
 import Payments from "@mui/icons-material/Payments";
 import Visibility from "@mui/icons-material/Visibility";
@@ -10,7 +11,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   Tooltip,
@@ -19,22 +19,17 @@ import {
 import { useNavigate, useParams } from "react-router-dom";
 
 import { hasPermission, permissions } from "../../../app/authorization";
-import { useTranslation } from "../../../app/i18n";
+import { formatNumber, useTranslation } from "../../../app/i18n";
 import { useSnackbar } from "../../../app/providers/SnackbarContext";
-import {
-  ConfirmDialog,
-  EmptyState,
-  LoadingSkeleton,
-  PageError,
-  PageHeader,
-  StatusBadge,
-} from "../../../components";
+import { AccessDenied, ConfirmDialog, EmptyState, LoadingSkeleton, PageError, PageHeader, PageShell, StatusBadge, TableRegion } from "../../../components";
+import { rowKeyboardProps } from "../../../components/tableRowKeyboard";
 import { useAuthStore } from "../../auth/store/authStore";
 import { usePayrollsByPeriod } from "../hooks/usePayrollsByPeriod";
 import { useApprovePayroll } from "../hooks/useApprovePayroll";
+import { useRejectPayroll } from "../hooks/useRejectPayroll";
 import { usePayPayroll } from "../hooks/usePayPayroll";
 import { PayrollStatus } from "../types/payroll.types";
-import { PAYROLL_STATUS_KEYS, getPayrollStatusVariant } from "../utils/payrollUtils";
+import { getPayrollStatusKey, getPayrollStatusVariant } from "../utils/payrollUtils";
 
 export function PayrollListPage() {
   const { periodId } = useParams<{ periodId: string }>();
@@ -42,20 +37,24 @@ export function PayrollListPage() {
 
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const tableTitleId = useId();
   const { showError, showSuccess } = useSnackbar();
   const { currentUser } = useAuthStore();
 
   const canView = hasPermission(currentUser?.permissions, permissions.payroll.view);
   const canApprove = hasPermission(currentUser?.permissions, permissions.payroll.approvalApprove);
+  const canReject = hasPermission(currentUser?.permissions, permissions.payroll.approvalReject);
   const canPay = hasPermission(currentUser?.permissions, permissions.payroll.paymentPay);
 
-  const { data, isLoading, isError, error } = usePayrollsByPeriod(id);
+  const { data, isLoading, isError, error } = usePayrollsByPeriod(id, canView);
   const approveMutation = useApprovePayroll();
+  const rejectMutation = useRejectPayroll();
   const payMutation = usePayPayroll();
 
   const payrolls = data?.data ?? [];
 
   const [approveDialogOpen, setApproveDialogOpen] = useState(false);
+  const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
   const [payDialogOpen, setPayDialogOpen] = useState(false);
   const [selectedPayroll, setSelectedPayroll] = useState<{ id: number; name: string } | null>(null);
 
@@ -72,6 +71,22 @@ export function PayrollListPage() {
         }
       },
       onError: () => showError(t("payroll.approveError")),
+    });
+  }
+
+  function handleReject() {
+    if (selectedPayroll === null) return;
+    rejectMutation.mutate(selectedPayroll.id, {
+      onSuccess: (result) => {
+        if (result.success) {
+          showSuccess(t("payroll.rejectSuccess"));
+          setRejectDialogOpen(false);
+          setSelectedPayroll(null);
+        } else {
+          showError(result.message || t("payroll.rejectError"));
+        }
+      },
+      onError: () => showError(t("payroll.rejectError")),
     });
   }
 
@@ -93,7 +108,7 @@ export function PayrollListPage() {
 
   if (!canView) {
     return (
-      <Box sx={{ maxWidth: 1400 }}>
+      <PageShell>
         <PageHeader
           title={t("payroll.periodPayrolls")}
           subtitle={t("payroll.periodPayrollsSubtitle")}
@@ -104,22 +119,16 @@ export function PayrollListPage() {
           ]}
         />
         <Card elevation={0} sx={{ border: 1, borderColor: "divider", borderRadius: 3 }}>
-          <Box sx={{ py: 8, textAlign: "center" }}>
-            <Typography variant="h6" sx={{ color: "text.secondary", mb: 1 }}>
-              {t("common.accessDenied")}
-            </Typography>
-            <Typography variant="body2" sx={{ color: "text.secondary" }}>
-              {t("common.noPermission")}
-            </Typography>
-          </Box>
+          <AccessDenied />
         </Card>
-      </Box>
+      </PageShell>
     );
   }
 
   return (
-    <Box sx={{ maxWidth: 1400 }}>
+    <PageShell>
       <PageHeader
+        titleId={tableTitleId}
         title={t("payroll.periodPayrolls")}
         subtitle={t("payroll.periodPayrollsSubtitle")}
         breadcrumbs={[
@@ -149,7 +158,7 @@ export function PayrollListPage() {
           elevation={0}
           sx={{ border: 1, borderColor: "divider", borderRadius: 3 }}
         >
-          <TableContainer sx={{ overflowX: "auto" }}>
+          <TableRegion labelId={tableTitleId}>
             <Table sx={{ minWidth: { xs: 700, sm: 1000 } }}>
               <TableHead>
                 <TableRow>
@@ -174,7 +183,10 @@ export function PayrollListPage() {
                       cursor: "pointer",
                       "&:hover": { backgroundColor: "action.hover" },
                     }}
-                    onClick={() => navigate(`/payroll/${payroll.id}`)}
+                    {...rowKeyboardProps(() =>
+                      navigate(`/payroll/periods/${periodId}/${payroll.id}`),
+                    )}
+                    onClick={() => navigate(`/payroll/periods/${periodId}/${payroll.id}`)}
                   >
                     <TableCell>
                       <Typography variant="body2" sx={{ fontWeight: 500 }}>
@@ -186,7 +198,7 @@ export function PayrollListPage() {
                         variant="body2"
                         sx={{ fontWeight: 500, fontVariantNumeric: "tabular-nums" }}
                       >
-                        {payroll.grossSalary.toLocaleString()}
+                        {formatNumber(payroll.grossSalary)}
                       </Typography>
                     </TableCell>
                     <TableCell align="right">
@@ -194,7 +206,7 @@ export function PayrollListPage() {
                         variant="body2"
                         sx={{ color: "text.secondary", fontVariantNumeric: "tabular-nums" }}
                       >
-                        {payroll.totalAllowances.toLocaleString()}
+                        {formatNumber(payroll.totalAllowances)}
                       </Typography>
                     </TableCell>
                     <TableCell align="right">
@@ -202,7 +214,7 @@ export function PayrollListPage() {
                         variant="body2"
                         sx={{ color: "text.secondary", fontVariantNumeric: "tabular-nums" }}
                       >
-                        {payroll.totalOvertime.toLocaleString()}
+                        {formatNumber(payroll.totalOvertime)}
                       </Typography>
                     </TableCell>
                     <TableCell align="right">
@@ -210,7 +222,7 @@ export function PayrollListPage() {
                         variant="body2"
                         sx={{ color: "text.secondary", fontVariantNumeric: "tabular-nums" }}
                       >
-                        {payroll.totalDeductions.toLocaleString()}
+                        {formatNumber(payroll.totalDeductions)}
                       </Typography>
                     </TableCell>
                     <TableCell align="right">
@@ -218,12 +230,12 @@ export function PayrollListPage() {
                         variant="body2"
                         sx={{ fontWeight: 600, fontVariantNumeric: "tabular-nums" }}
                       >
-                        {payroll.netSalary.toLocaleString()}
+                        {formatNumber(payroll.netSalary)}
                       </Typography>
                     </TableCell>
                     <TableCell align="right">
                       <StatusBadge
-                        label={t(PAYROLL_STATUS_KEYS[payroll.status] ?? "payroll.statusDraft")}
+                        label={t(getPayrollStatusKey(payroll.status) ?? "payroll.statusDraft")}
                         variant={getPayrollStatusVariant(payroll.status)}
                       />
                     </TableCell>
@@ -232,7 +244,9 @@ export function PayrollListPage() {
                         <Tooltip title={t("common.view")}>
                           <IconButton
                             size="small"
-                            onClick={() => navigate(`/payroll/${payroll.id}`)}
+                            onClick={() =>
+                              navigate(`/payroll/periods/${periodId}/${payroll.id}`)
+                            }
                             sx={{ color: "text.secondary" }}
                           >
                             <Visibility fontSize="small" />
@@ -249,6 +263,20 @@ export function PayrollListPage() {
                               sx={{ color: "warning.main" }}
                             >
                               <CheckCircle fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                        )}
+                        {canReject && payroll.status === PayrollStatus.Calculated && (
+                          <Tooltip title={t("payroll.reject")}>
+                            <IconButton
+                              size="small"
+                              onClick={() => {
+                                setSelectedPayroll({ id: payroll.id, name: payroll.employeeName });
+                                setRejectDialogOpen(true);
+                              }}
+                              sx={{ color: "error.main" }}
+                            >
+                              <Cancel fontSize="small" />
                             </IconButton>
                           </Tooltip>
                         )}
@@ -272,7 +300,7 @@ export function PayrollListPage() {
                 ))}
               </TableBody>
             </Table>
-          </TableContainer>
+          </TableRegion>
         </Card>
       )}
 
@@ -292,6 +320,21 @@ export function PayrollListPage() {
       />
 
       <ConfirmDialog
+        open={rejectDialogOpen}
+        title={t("payroll.rejectTitle")}
+        message={t("payroll.rejectMessage")}
+        itemName={selectedPayroll?.name}
+        confirmLabel={t("payroll.reject")}
+        confirmColor="error"
+        loading={rejectMutation.isPending}
+        onConfirm={handleReject}
+        onCancel={() => {
+          setRejectDialogOpen(false);
+          setSelectedPayroll(null);
+        }}
+      />
+
+      <ConfirmDialog
         open={payDialogOpen}
         title={t("payroll.payTitle")}
         message={t("payroll.payMessage")}
@@ -305,6 +348,6 @@ export function PayrollListPage() {
           setSelectedPayroll(null);
         }}
       />
-    </Box>
+    </PageShell>
   );
 }

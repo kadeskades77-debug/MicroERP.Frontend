@@ -11,10 +11,11 @@ import {
   Select,
   Typography,
 } from "@mui/material";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { useTranslation } from "../../../app/i18n";
 import { useSnackbar } from "../../../app/providers/SnackbarContext";
+import { getApiErrorMessage } from "../../../services/api/apiError";
 import { useUpdateEmployeeWorkSchedule } from "../hooks/useUpdateEmployeeWorkSchedule";
 
 interface AssignWorkScheduleDialogProps {
@@ -43,14 +44,17 @@ export function AssignWorkScheduleDialog({
   const [selectedScheduleId, setSelectedScheduleId] = useState<number>(
     currentScheduleId ?? 0,
   );
+  const titleId = useId();
+  const descriptionId = useId();
 
   function handleClose() {
+    if (assignSchedule.isPending) return;
     setSelectedScheduleId(currentScheduleId ?? 0);
     onClose();
   }
 
   function handleConfirm() {
-    if (!selectedScheduleId) return;
+    if (!selectedScheduleId || assignSchedule.isPending) return;
     assignSchedule.mutate(
       { id: employeeId, workScheduleId: selectedScheduleId },
       {
@@ -62,16 +66,31 @@ export function AssignWorkScheduleDialog({
             showError(result.message || t("employee.assignScheduleError"));
           }
         },
-        onError: () => { showError(t("employee.assignScheduleError")); },
+        onError: (error) => {
+          showError(
+            getApiErrorMessage(error, t("employee.assignScheduleError")),
+          );
+        },
       },
     );
   }
 
   return (
-    <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ fontWeight: 600 }}>{t("employee.assignWorkSchedule")}</DialogTitle>
+    <Dialog
+      open={open}
+      onClose={handleClose}
+      maxWidth="sm"
+      fullWidth
+      aria-labelledby={titleId}
+      aria-describedby={descriptionId}
+    >
+      <DialogTitle id={titleId} sx={{ fontWeight: 600 }}>{t("employee.assignWorkSchedule")}</DialogTitle>
       <DialogContent>
-        <Typography variant="body2" sx={{ mb: 2, color: "text.secondary" }}>
+        <Typography
+          id={descriptionId}
+          variant="body2"
+          sx={{ mb: 2, color: "text.secondary" }}
+        >
           {t("employee.confirmAssignSchedule")}
         </Typography>
         <Typography variant="body2" sx={{ fontWeight: 600, mb: 1 }}>
@@ -89,6 +108,9 @@ export function AssignWorkScheduleDialog({
             label={t("employee.selectWorkSchedule")}
             onChange={(e) => setSelectedScheduleId(Number(e.target.value))}
           >
+            <MenuItem value={0} disabled>
+              <em>{t("employee.selectWorkSchedule")}</em>
+            </MenuItem>
             {workSchedules.map((s) => (
               <MenuItem key={s.id} value={s.id}>
                 {s.name}

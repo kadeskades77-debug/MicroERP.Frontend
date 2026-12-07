@@ -84,38 +84,10 @@ export function rescheduleInterviewSchema(t: TFunction) {
   });
 }
 
-export function cancelInterviewSchema(t: TFunction) {
-  return z.object({
-    cancelReason: z
-      .string()
-      .trim()
-      .min(1, t("recruitment.interviews.validation.cancelReasonRequired"))
-      .max(2000, t("common.stringMax", { max: "2000" })),
-  });
-}
-
-export function noShowInterviewSchema(t: TFunction) {
-  return z.object({
-    notes: z
-      .string()
-      .max(2000, t("common.stringMax", { max: "2000" }))
-      .nullable()
-      .optional(),
-  });
-}
-
 export type CreateInterviewFormData = z.infer<
   ReturnType<typeof createInterviewSchema>
 >;
 
 export type RescheduleInterviewFormData = z.infer<
   ReturnType<typeof rescheduleInterviewSchema>
->;
-
-export type CancelInterviewFormData = z.infer<
-  ReturnType<typeof cancelInterviewSchema>
->;
-
-export type NoShowInterviewFormData = z.infer<
-  ReturnType<typeof noShowInterviewSchema>
 >;

@@ -2,6 +2,7 @@ import { Box, CircularProgress } from "@mui/material";
 import { useEffect, useState } from "react";
 
 import { AppRouter } from "./app/router/AppRouter";
+import { semantic } from "./app/theme/tokens";
 import { authStore } from "./features/auth/store/authStore";
 
 function AppLoading() {
@@ -22,7 +23,9 @@ function AppLoading() {
           width: 48,
           height: 48,
           borderRadius: 3,
-          bgcolor: "primary.main",
+          // 6C-B: raw brand primary so the white "M" keeps 6.29:1 —
+          // on the dark-lifted `primary.main` white is 2.54:1.
+          bgcolor: semantic.brand.primary,
           display: "flex",
           alignItems: "center",
           justifyContent: "center",

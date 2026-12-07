@@ -5,35 +5,39 @@ import {
   Chip,
   IconButton,
   Pagination,
+  Skeleton,
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
-  TextField,
   Tooltip,
   Typography,
   useMediaQuery,
   useTheme,
 } from "@mui/material";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { hasPermission, permissions } from "../../../../app/authorization";
 import { useTranslation } from "../../../../app/i18n";
 import { useAuthStore } from "../../../auth/store/authStore";
-import {
-  EmptyState,
-  LoadingSkeleton,
-  PageError,
-  PageHeader,
-  StatusBadge,
-} from "../../../../components";
+import { AccessDenied, EmptyState, FilterBar, LoadingSkeleton, PageError, PageHeader, PageShell, SearchField, StatusBadge, TableRegion } from "../../../../components";
+import { rowKeyboardProps } from "../../../../components/tableRowKeyboard";
 import { useRoles } from "../hooks/useRoles";
 import { ManagePermissionGroupsDialog } from "../components/ManagePermissionGroupsDialog";
 
 const PAGE_SIZE = 20;
+
+const visuallyHiddenSx = {
+  position: "absolute",
+  padding: 0,
+  margin: -1,
+  overflow: "hidden",
+  clip: "rect(0 0 0 0)",
+  whiteSpace: "nowrap",
+  border: 0,
+} as const;
 
 export function RoleListPage() {
   const { t } = useTranslation();
@@ -41,6 +45,7 @@ export function RoleListPage() {
   const theme = useTheme();
   const { currentUser } = useAuthStore();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
+  const tableTitleId = useId();
 
   const [searchText, setSearchText] = useState("");
   const [page, setPage] = useState(1);
@@ -48,6 +53,8 @@ export function RoleListPage() {
   const [groupsDialogRoleName, setGroupsDialogRoleName] = useState("");
 
   const { data, isLoading, isError, error } = useRoles();
+  const hasTotalRoles = data !== undefined;
+  const totalRoles = data?.data?.length ?? 0;
 
   const canCreate = hasPermission(
     currentUser?.permissions,
@@ -62,9 +69,8 @@ export function RoleListPage() {
     permissions.rolePermission.roleUpdate,
   );
 
-  const allRoles = data?.data ?? [];
-
   const filteredRoles = useMemo(() => {
+    const allRoles = data?.data ?? [];
     if (!searchText.trim()) return allRoles;
     const q = searchText.toLowerCase();
     return allRoles.filter(
@@ -72,7 +78,7 @@ export function RoleListPage() {
         r.name.toLowerCase().includes(q) ||
         (r.description?.toLowerCase().includes(q) ?? false),
     );
-  }, [allRoles, searchText]);
+  }, [data, searchText]);
 
   const totalPages = Math.max(1, Math.ceil(filteredRoles.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -98,7 +104,7 @@ export function RoleListPage() {
 
   if (!canView) {
     return (
-      <Box sx={{ maxWidth: 1400 }}>
+      <PageShell>
         <PageHeader
           title={t("roles.title")}
           subtitle={t("roles.subtitle")}
@@ -108,22 +114,16 @@ export function RoleListPage() {
           ]}
         />
         <Card elevation={0} sx={{ border: 1, borderColor: "divider", borderRadius: 3 }}>
-          <Box sx={{ py: 8, textAlign: "center" }}>
-            <Typography variant="h6" sx={{ color: "text.secondary", mb: 1 }}>
-              {t("employee.accessDenied")}
-            </Typography>
-            <Typography variant="body2" sx={{ color: "text.secondary" }}>
-              {t("roles.noPermission")}
-            </Typography>
-          </Box>
+          <AccessDenied />
         </Card>
-      </Box>
+      </PageShell>
     );
   }
 
   return (
-    <Box sx={{ maxWidth: 1400 }}>
+    <PageShell>
       <PageHeader
+        titleId={tableTitleId}
         title={t("roles.title")}
         subtitle={t("roles.subtitle")}
         breadcrumbs={[
@@ -143,6 +143,36 @@ export function RoleListPage() {
         }
       />
 
+      {hasTotalRoles ? (
+        <Typography variant="body2" sx={{ mb: 2, color: "text.secondary" }}>
+          {t("roles.totalRoles", { count: String(totalRoles) })}
+        </Typography>
+      ) : isError ? (
+        <Typography
+          variant="body2"
+          role="alert"
+          sx={{ mb: 2, color: "error.main" }}
+        >
+          {t("roles.totalCountError")}
+        </Typography>
+      ) : (
+        <Typography variant="body2" sx={{ mb: 2 }}>
+          <Box
+            component="span"
+            role="status"
+            aria-live="polite"
+            sx={visuallyHiddenSx}
+          >
+            {t("common.loading")}
+          </Box>
+          <Skeleton
+            variant="text"
+            sx={{ width: { xs: 140, sm: 180 } }}
+            aria-hidden="true"
+          />
+        </Typography>
+      )}
+
       <Card
         elevation={0}
         sx={{
@@ -151,29 +181,13 @@ export function RoleListPage() {
           borderRadius: 3,
         }}
       >
-        <Box
-          sx={{
-            display: "flex",
-            gap: 1.5,
-            p: 2.5,
-            borderBottom: 1,
-            borderColor: "divider",
-            flexWrap: "wrap",
-          }}
-        >
-          <TextField
-            size="small"
+        <FilterBar>
+          <SearchField
             placeholder={t("roles.searchPlaceholder")}
             value={searchText}
-            onChange={(e) => handleSearchChange(e.target.value)}
-            sx={{
-              minWidth: { xs: "100%", sm: 280 },
-              "& .MuiOutlinedInput-root": {
-                backgroundColor: "background.default",
-              },
-            }}
+            onChange={handleSearchChange}
           />
-        </Box>
+        </FilterBar>
 
         {isLoading && <LoadingSkeleton rows={5} columns={5} />}
 
@@ -202,7 +216,7 @@ export function RoleListPage() {
 
         {!isLoading && !isError && filteredRoles.length > 0 && (
           <>
-            <TableContainer sx={{ overflowX: "auto" }}>
+            <TableRegion labelId={tableTitleId}>
               <Table size={isMobile ? "small" : "medium"} sx={{ minWidth: { xs: 540, sm: 700 } }}>
                 <TableHead>
                   <TableRow>
@@ -241,6 +255,7 @@ export function RoleListPage() {
                           backgroundColor: "action.hover",
                         },
                       }}
+                      {...rowKeyboardProps(() => navigate(`/admin/roles/${role.id}`))}
                       onClick={() => navigate(`/admin/roles/${role.id}`)}
                     >
                       <TableCell>
@@ -318,7 +333,7 @@ export function RoleListPage() {
                   ))}
                 </TableBody>
               </Table>
-            </TableContainer>
+            </TableRegion>
 
             {totalPages > 1 && (
               <Box
@@ -351,6 +366,6 @@ export function RoleListPage() {
           onClose={handleCloseGroups}
         />
       )}
-    </Box>
+    </PageShell>
   );
 }

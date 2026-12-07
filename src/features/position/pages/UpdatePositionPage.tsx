@@ -1,18 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  Alert,
-  Box,
-  Button,
-  CircularProgress,
-  FormControl,
-  FormHelperText,
-  Grid,
-  InputLabel,
-  MenuItem,
-  Select,
-  TextField,
-  Typography,
-} from "@mui/material";
+import { Alert, Box, Button, CircularProgress, FormControl, FormHelperText, Grid, InputLabel, MenuItem, Select, TextField } from "@mui/material";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router-dom";
@@ -20,12 +7,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { hasPermission, permissions } from "../../../app/authorization";
 import { useTranslation } from "../../../app/i18n";
 import { useSnackbar } from "../../../app/providers/SnackbarContext";
-import {
-  PageError,
-  PageHeader,
-  PageLoading,
-  SectionCard,
-} from "../../../components";
+import { AccessDenied, FormError, PageError, PageHeader, PageLoading, PageShell, SectionCard } from "../../../components";
 import { useAuthStore } from "../../auth/store/authStore";
 import { usePosition } from "../hooks/usePosition";
 import { useUpdatePosition } from "../hooks/useUpdatePosition";
@@ -136,7 +118,7 @@ export function UpdatePositionPage() {
 
   if (!canUpdate) {
     return (
-      <Box sx={{ maxWidth: 900 }}>
+      <PageShell width="form">
         <PageHeader
           title={t("position.editTitle")}
           subtitle={t("position.editSubtitle")}
@@ -151,30 +133,19 @@ export function UpdatePositionPage() {
           ]}
         />
         <SectionCard>
-          <Box sx={{ py: 6, textAlign: "center" }}>
-            <Typography variant="h6" sx={{ color: "text.secondary", mb: 1 }}>
-              {t("position.accessDenied")}
-            </Typography>
-            <Typography
-              variant="body2"
-              sx={{ color: "text.secondary", mb: 3 }}
-            >
-              {t("position.noPermissionToUpdate")}
-            </Typography>
-            <Button
+          <AccessDenied action={<Button
               variant="contained"
               onClick={() => navigate(`/positions/${positionId}`)}
             >
               {t("position.back")}
-            </Button>
-          </Box>
+            </Button>} />
         </SectionCard>
-      </Box>
+      </PageShell>
     );
   }
 
   return (
-    <Box sx={{ maxWidth: 900 }}>
+    <PageShell width="form">
       <PageHeader
         title={t("position.editTitle")}
         subtitle={t("position.editSubtitle")}
@@ -192,7 +163,7 @@ export function UpdatePositionPage() {
             variant="outlined"
             onClick={() => navigate(`/positions/${positionId}`)}
             disabled={isSubmitting}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
+            sx={{ color: "text.secondary" }}
           >
             {t("common.cancel")}
           </Button>
@@ -200,11 +171,7 @@ export function UpdatePositionPage() {
       />
 
       <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate>
-        {serverError && (
-          <Alert severity="error" sx={{ mb: 3, borderRadius: 2 }}>
-            {serverError}
-          </Alert>
-        )}
+        {serverError && <FormError message={serverError} />}
 
         <SectionCard
           title={t("position.positionInformation")}
@@ -304,7 +271,7 @@ export function UpdatePositionPage() {
             variant="outlined"
             onClick={() => navigate(`/positions/${positionId}`)}
             disabled={isSubmitting}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
+            sx={{ color: "text.secondary" }}
           >
             {t("common.cancel")}
           </Button>
@@ -322,6 +289,6 @@ export function UpdatePositionPage() {
           </Button>
         </Box>
       </Box>
-    </Box>
+    </PageShell>
   );
 }

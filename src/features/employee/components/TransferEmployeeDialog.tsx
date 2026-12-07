@@ -11,10 +11,11 @@ import {
   Select,
   Typography,
 } from "@mui/material";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { useTranslation } from "../../../app/i18n";
 import { useSnackbar } from "../../../app/providers/SnackbarContext";
+import { getApiErrorMessage } from "../../../services/api/apiError";
 import { useDepartmentLookup } from "../hooks/useDepartmentLookup";
 import { useTransferEmployee } from "../hooks/useTransferEmployee";
 import { getLocalizedName } from "../types/employee.types";
@@ -35,18 +36,22 @@ export function TransferEmployeeDialog({
   const { t, language } = useTranslation();
   const { showError } = useSnackbar();
   const transferEmployee = useTransferEmployee();
-  const { data: departmentLookupData } = useDepartmentLookup();
+  const { data: departmentLookupData, isLoading: departmentsLoading } =
+    useDepartmentLookup();
   const departments = departmentLookupData?.data ?? [];
 
   const [selectedDepartmentId, setSelectedDepartmentId] = useState<number>(0);
+  const titleId = useId();
+  const descriptionId = useId();
 
   function handleClose() {
+    if (transferEmployee.isPending) return;
     setSelectedDepartmentId(0);
     onClose();
   }
 
   function handleConfirm() {
-    if (!selectedDepartmentId) return;
+    if (!selectedDepartmentId || transferEmployee.isPending) return;
     transferEmployee.mutate(
       { id: employeeId, data: { departmentId: selectedDepartmentId } },
       {
@@ -57,16 +62,31 @@ export function TransferEmployeeDialog({
             showError(result.message || t("employee.transferError"));
           }
         },
-        onError: () => { showError(t("employee.transferError")); },
+        onError: (error) => {
+          showError(
+            getApiErrorMessage(error, t("employee.transferError")),
+          );
+        },
       },
     );
   }
 
   return (
-    <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ fontWeight: 600 }}>{t("employee.transferToDepartment")}</DialogTitle>
+    <Dialog
+      open={open}
+      onClose={handleClose}
+      maxWidth="sm"
+      fullWidth
+      aria-labelledby={titleId}
+      aria-describedby={descriptionId}
+    >
+      <DialogTitle id={titleId} sx={{ fontWeight: 600 }}>{t("employee.transferToDepartment")}</DialogTitle>
       <DialogContent>
-        <Typography variant="body2" sx={{ mb: 2, color: "text.secondary" }}>
+        <Typography
+          id={descriptionId}
+          variant="body2"
+          sx={{ mb: 2, color: "text.secondary" }}
+        >
           {t("employee.confirmTransfer")}
         </Typography>
         <Typography variant="body2" sx={{ fontWeight: 600, mb: 1 }}>
@@ -77,8 +97,12 @@ export function TransferEmployeeDialog({
           <Select
             value={selectedDepartmentId}
             label={t("employee.selectDepartment")}
+            disabled={departmentsLoading}
             onChange={(e) => setSelectedDepartmentId(Number(e.target.value))}
           >
+            <MenuItem value={0} disabled>
+              <em>{t("employee.selectDepartment")}</em>
+            </MenuItem>
             {departments.map((d) => (
               <MenuItem key={d.value} value={Number(d.value)}>
                 {getLocalizedName(d, language)}
@@ -88,7 +112,11 @@ export function TransferEmployeeDialog({
         </FormControl>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2.5 }}>
-        <Button onClick={handleClose} sx={{ color: "text.secondary" }}>
+        <Button
+          onClick={handleClose}
+          disabled={transferEmployee.isPending}
+          sx={{ color: "text.secondary" }}
+        >
           {t("common.cancel")}
         </Button>
         <Button

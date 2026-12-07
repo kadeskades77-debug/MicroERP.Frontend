@@ -63,39 +63,7 @@ export function createOfferSchema(t: TFunction) {
     });
 }
 
-export function updateOfferSchema(t: TFunction) {
-  return createOfferSchema(t);
-}
-
-export function offerNotesSchema(t: TFunction) {
-  return z.object({
-    decisionNotes: z
-      .string()
-      .max(2000, t("common.stringMax", { max: "2000" }))
-      .nullable()
-      .optional(),
-  });
-}
-
-export function rejectOfferSchema(t: TFunction) {
-  return z.object({
-    decisionNotes: z
-      .string()
-      .trim()
-      .min(1, t("recruitment.offers.validation.rejectionReasonRequired"))
-      .max(2000, t("common.stringMax", { max: "2000" })),
-  });
-}
-
 export type OfferFormData = z.infer<ReturnType<typeof createOfferSchema>>;
-
-export type OfferNotesFormData = z.infer<
-  ReturnType<typeof offerNotesSchema>
->;
-
-export type RejectOfferFormData = z.infer<
-  ReturnType<typeof rejectOfferSchema>
->;
 
 export const offerFormToCreatePayload = (
   data: OfferFormData,

@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 
 import Assessment from "@mui/icons-material/Assessment";
 import FileDownload from "@mui/icons-material/FileDownload";
 import PictureAsPdf from "@mui/icons-material/PictureAsPdf";
+import Refresh from "@mui/icons-material/Refresh";
 import Search from "@mui/icons-material/Search";
 import {
   Box,
@@ -18,7 +19,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   Typography,
@@ -30,19 +30,15 @@ import { Link as RouterLink } from "react-router-dom";
 import { hasPermission, permissions } from "../../../../app/authorization";
 import { useTranslation } from "../../../../app/i18n";
 import { useSnackbar } from "../../../../app/providers/SnackbarContext";
-import {
-  EmptyState,
-  LoadingSkeleton,
-  PageError,
-  PageHeader,
-  StatCard,
-} from "../../../../components";
+import { AccessDenied, EmptyState, FilterBar, LoadingSkeleton, PageError, PageHeader, PageShell, StatCard, TableRegion } from "../../../../components";
 import { useAuthStore } from "../../../auth/store/authStore";
 import { useDepartmentLookup } from "../../../employee/hooks/useDepartmentLookup";
+import { getApiErrorMessage, getApiErrorMessageAsync } from "../../../../services/api/apiError";
+import { getLookupFilterState, LookupFilterNotices } from "../../components/LookupFilterNotices";
 import { usePayrollPeriods } from "../../hooks/usePayrollPeriods";
 import { usePayrollSummary } from "../../hooks/usePayrollSummary";
 import { PayrollStatus } from "../../types/payroll.types";
-import { formatCurrency, PAYROLL_STATUS_KEYS } from "../../utils/payrollUtils";
+import { formatCurrency, getPayrollStatusKey } from "../../utils/payrollUtils";
 import {
   handleExportPayrollSummaryExcel,
   handleExportPayrollSummaryPdf,
@@ -59,16 +55,21 @@ const STATUS_OPTIONS = [
 export function PayrollSummaryReportPage() {
   const { t } = useTranslation();
   const theme = useTheme();
+  // 6C-B: dark's lifted `primary.main` gives 2.27:1 on the `primary.light`
+  // tile (was 5.62:1) — dark uses `primary.dark` (8.88:1), light unchanged.
+  const isDark = theme.palette.mode === "dark";
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
   const { showError, showSuccess } = useSnackbar();
   const { currentUser } = useAuthStore();
+  const tableTitleId = useId();
 
   const canView = hasPermission(currentUser?.permissions, permissions.payroll.view);
+  const canViewDepartments = hasPermission(currentUser?.permissions, permissions.department.view);
 
-  const { data: periodsData } = usePayrollPeriods();
-  const periods = periodsData?.data ?? [];
-  const { data: departmentData } = useDepartmentLookup();
-  const departments = departmentData?.data ?? [];
+  const periodsQuery = usePayrollPeriods({ enabled: canView });
+  const periods = periodsQuery.data?.data ?? [];
+  const departmentLookup = useDepartmentLookup();
+  const departments = departmentLookup.data?.data ?? [];
 
   const [periodId, setPeriodId] = useState<string>("");
   const [departmentId, setDepartmentId] = useState<string>("");
@@ -89,7 +90,7 @@ export function PayrollSummaryReportPage() {
     [appliedPeriodId, appliedDepartmentId, appliedStatus],
   );
 
-  const { data, isLoading, isError, error: errorObj } = usePayrollSummary(filter);
+  const { data, isLoading, isError, error: errorObj, refetch } = usePayrollSummary(filter, canView);
 
   const reportData = data?.data;
   const items = useMemo(() => reportData?.payrolls ?? [], [reportData]);
@@ -121,26 +122,34 @@ export function PayrollSummaryReportPage() {
   }
 
   async function handleExportXlsx() {
-    if (exporting || appliedPeriodId === 0) return;
+    if (exporting || appliedPeriodId === 0 || data === undefined) return;
+    if (items.length === 0) {
+      showError(t("payrollReports.noRecordsForExport"));
+      return;
+    }
     setExporting(true);
     try {
       await handleExportPayrollSummaryExcel(filter);
       showSuccess(t("payrollReports.exportSuccess"));
-    } catch {
-      showError(t("payrollReports.exportFailed"));
+    } catch (error) {
+      showError(await getApiErrorMessageAsync(error, t("payrollReports.exportFailed")));
     } finally {
       setExporting(false);
     }
   }
 
   async function handleExportPdf() {
-    if (exporting || appliedPeriodId === 0) return;
+    if (exporting || appliedPeriodId === 0 || data === undefined) return;
+    if (items.length === 0) {
+      showError(t("payrollReports.noRecordsForExport"));
+      return;
+    }
     setExporting(true);
     try {
       await handleExportPayrollSummaryPdf(filter);
       showSuccess(t("payrollReports.exportSuccess"));
-    } catch {
-      showError(t("payrollReports.exportFailed"));
+    } catch (error) {
+      showError(await getApiErrorMessageAsync(error, t("payrollReports.exportFailed")));
     } finally {
       setExporting(false);
     }
@@ -148,8 +157,9 @@ export function PayrollSummaryReportPage() {
 
   if (!canView) {
     return (
-      <Box sx={{ maxWidth: 1400 }}>
+      <PageShell>
         <PageHeader
+          titleId={tableTitleId}
           title={t("payrollReports.summaryTitle")}
           breadcrumbs={[
             { label: t("common.home"), to: "/dashboard" },
@@ -157,14 +167,15 @@ export function PayrollSummaryReportPage() {
             { label: t("payrollReports.summaryTitle") },
           ]}
         />
-        <EmptyState title={t("common.accessDenied")} description={t("common.noPermission")} />
-      </Box>
+        <AccessDenied />
+      </PageShell>
     );
   }
 
   return (
-    <Box sx={{ maxWidth: 1400 }}>
+    <PageShell>
       <PageHeader
+        titleId={tableTitleId}
         title={t("payrollReports.summaryTitle")}
         subtitle={t("payrollReports.summaryDescription")}
         breadcrumbs={[
@@ -173,13 +184,24 @@ export function PayrollSummaryReportPage() {
           { label: t("payrollReports.summaryTitle") },
         ]}
         actions={
-          <Box sx={{ display: "flex", gap: 1 }}>
+          <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
             <Button
               variant="outlined"
               size="small"
+              startIcon={<Refresh />}
+              onClick={() => void refetch()}
+              disabled={isLoading || appliedPeriodId === 0}
+              aria-label={t("common.refresh")}
+            >
+              {t("common.refresh")}
+            </Button>
+            <Button
+              variant="outlined"
+              size="small"
+              aria-busy={exporting}
               startIcon={exporting ? <CircularProgress size={16} /> : <FileDownload />}
               onClick={handleExportXlsx}
-              disabled={exporting || appliedPeriodId === 0 || items.length === 0}
+              disabled={exporting || appliedPeriodId === 0 || data === undefined}
             >
               {t("payrollReports.exportExcel")}
             </Button>
@@ -187,11 +209,12 @@ export function PayrollSummaryReportPage() {
               variant="outlined"
               size="small"
               color="error"
+              aria-busy={exporting}
               startIcon={exporting ? <CircularProgress size={16} /> : <PictureAsPdf />}
               onClick={handleExportPdf}
-              disabled={exporting || appliedPeriodId === 0 || items.length === 0}
+              disabled={exporting || appliedPeriodId === 0 || data === undefined}
             >
-              PDF
+              {t("payrollReports.exportPdf")}
             </Button>
           </Box>
         }
@@ -202,17 +225,26 @@ export function PayrollSummaryReportPage() {
         elevation={0}
         sx={{ border: 1, borderColor: "divider", borderRadius: 3, mb: 2 }}
       >
-        <Box
-          sx={{
-            display: "flex",
-            gap: 1.5,
-            p: 2.5,
-            borderBottom: 1,
-            borderColor: "divider",
-            flexWrap: "wrap",
-            alignItems: "center",
-          }}
-        >
+        <FilterBar sx={{ alignItems: "center" }} label={t("payrollReports.summaryTitle")} actions={
+          <>
+            <Button
+              variant="outlined"
+              size="small"
+              onClick={handleResetFilters}
+              sx={{ color: "text.secondary" }}
+            >
+              {t("common.clear")}
+            </Button>
+            <Button
+              variant="contained"
+              size="small"
+              onClick={handleApplyFilters}
+              startIcon={<Search />}
+            >
+              {t("common.apply")}
+            </Button>
+          </>
+        }>
           <FormControl size="small" sx={{ minWidth: 160 }}>
             <InputLabel>{t("payroll.period")}</InputLabel>
             <Select
@@ -222,6 +254,9 @@ export function PayrollSummaryReportPage() {
               sx={{ backgroundColor: "background.default" }}
             >
               <MenuItem value="">{t("common.all")}</MenuItem>
+              {periodsQuery.isSuccess && periods.length === 0 && (
+                <MenuItem disabled>{t("common.noData")}</MenuItem>
+              )}
               {periods.map((p) => (
                 <MenuItem key={p.id} value={String(p.id)}>
                   {p.startDate} - {p.endDate}
@@ -239,6 +274,9 @@ export function PayrollSummaryReportPage() {
               sx={{ backgroundColor: "background.default" }}
             >
               <MenuItem value="">{t("common.all")}</MenuItem>
+              {departmentLookup.isSuccess && departments.length === 0 && (
+                <MenuItem disabled>{t("common.noData")}</MenuItem>
+              )}
               {departments.map((d) => (
                 <MenuItem key={d.value} value={d.value}>
                   {d.text}
@@ -263,25 +301,22 @@ export function PayrollSummaryReportPage() {
             </Select>
           </FormControl>
 
-          <Box sx={{ display: "flex", gap: 1, ml: { xs: 0, sm: "auto" } }}>
-            <Button
-              variant="outlined"
-              size="small"
-              onClick={handleResetFilters}
-              sx={{ borderColor: "divider", color: "text.secondary" }}
-            >
-              {t("common.clear")}
-            </Button>
-            <Button
-              variant="contained"
-              size="small"
-              onClick={handleApplyFilters}
-              startIcon={<Search />}
-            >
-              {t("common.apply")}
-            </Button>
-          </Box>
-        </Box>
+        </FilterBar>
+
+        <LookupFilterNotices
+          items={[
+            {
+              label: t("payroll.period"),
+              state: getLookupFilterState(periodsQuery, canView),
+              onRetry: () => void periodsQuery.refetch(),
+            },
+            {
+              label: t("payroll.department"),
+              state: getLookupFilterState(departmentLookup, canViewDepartments),
+              onRetry: () => void departmentLookup.refetch(),
+            },
+          ]}
+        />
       </Card>
 
       {/* ── KPI Cards ── */}
@@ -291,7 +326,7 @@ export function PayrollSummaryReportPage() {
             icon={<Assessment />}
             label={t("payroll.employeesCount")}
             value={totals.count}
-            color={theme.palette.primary.main}
+            color={isDark ? theme.palette.primary.dark : theme.palette.primary.main}
             lightColor={theme.palette.primary.light}
           />
           <StatCard
@@ -326,7 +361,7 @@ export function PayrollSummaryReportPage() {
             icon={<Assessment />}
             label={t("payroll.netSalary")}
             value={totals.netSalary}
-            color={theme.palette.primary.main}
+            color={isDark ? theme.palette.primary.dark : theme.palette.primary.main}
             lightColor={theme.palette.primary.light}
           />
         </Box>
@@ -347,11 +382,23 @@ export function PayrollSummaryReportPage() {
           </Box>
         )}
 
-        {appliedPeriodId > 0 && isLoading && <LoadingSkeleton rows={5} columns={7} />}
+        {appliedPeriodId > 0 && isLoading && <LoadingSkeleton rows={5} columns={8} />}
 
         {appliedPeriodId > 0 && isError && (
           <Box sx={{ p: 3 }}>
-            <PageError message={errorObj?.message ?? t("payroll.loadError")} />
+            <PageError
+              message={getApiErrorMessage(errorObj, t("payroll.loadError"))}
+              action={
+                <Button
+                  variant="outlined"
+                  size="small"
+                  onClick={() => void refetch()}
+                  aria-label={t("common.refresh")}
+                >
+                  {t("common.refresh")}
+                </Button>
+              }
+            />
           </Box>
         )}
 
@@ -364,7 +411,7 @@ export function PayrollSummaryReportPage() {
         )}
 
         {appliedPeriodId > 0 && !isLoading && !isError && items.length > 0 && (
-          <TableContainer sx={{ overflowX: "auto" }}>
+          <TableRegion labelId={tableTitleId}>
             <Table size={isMobile ? "small" : "medium"} sx={{ minWidth: { xs: 700, sm: 1000 } }}>
               <TableHead>
                 <TableRow>
@@ -384,7 +431,7 @@ export function PayrollSummaryReportPage() {
                     <TableCell>
                       <MuiLink
                         component={RouterLink}
-                        to={`/payroll/${item.payrollId}`}
+                        to={`/payroll/periods/${appliedPeriodId}/${item.payrollId}`}
                         sx={{ fontWeight: 500, textDecoration: "none", color: "primary.main", "&:hover": { textDecoration: "underline" } }}
                       >
                         {item.employeeName}
@@ -422,7 +469,7 @@ export function PayrollSummaryReportPage() {
                     </TableCell>
                     <TableCell>
                       <Chip
-                        label={t(PAYROLL_STATUS_KEYS[item.status] ?? "payroll.statusDraft")}
+                        label={t(getPayrollStatusKey(item.status) ?? "payroll.statusDraft")}
                         size="small"
                         variant="outlined"
                         sx={{ fontWeight: 500, fontSize: "0.6875rem", height: 22 }}
@@ -432,9 +479,9 @@ export function PayrollSummaryReportPage() {
                 ))}
               </TableBody>
             </Table>
-          </TableContainer>
+          </TableRegion>
         )}
       </Card>
-    </Box>
+    </PageShell>
   );
 }

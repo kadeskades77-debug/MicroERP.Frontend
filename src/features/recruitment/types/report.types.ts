@@ -169,10 +169,3 @@ export type RecruitmentReportType =
   | "interviews"
   | "offers"
   | "hiring";
-
-export type RecruitmentReportRow =
-  | VacancyReportDto
-  | CandidateReportDto
-  | InterviewReportDto
-  | OfferReportDto
-  | HiringReportDto;

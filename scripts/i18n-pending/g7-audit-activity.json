@@ -1,0 +1,168 @@
+{
+  "group": "g7-audit-activity",
+  "keys": {
+    "auditLogs.title": {
+      "en": "Audit Logs",
+      "ar": "سجلات التدقيق"
+    },
+    "auditLogs.subtitle": {
+      "en": "Track user actions and changes across the system",
+      "ar": "تتبع إجراءات المستخدمين والتغييرات في النظام"
+    },
+    "auditLogs.detailTitle": {
+      "en": "Audit Log Details",
+      "ar": "تفاصيل سجل التدقيق"
+    },
+    "auditLogs.detailSubtitle": {
+      "en": "Details of the selected audit record.",
+      "ar": "تفاصيل سجل التدقيق المحدد."
+    },
+    "auditLogs.ipAddress": {
+      "en": "IP Address",
+      "ar": "عنوان IP"
+    },
+    "auditLogs.userAgent": {
+      "en": "User Agent",
+      "ar": "وكيل المستخدم"
+    },
+    "auditLogs.oldValues": {
+      "en": "Old Values",
+      "ar": "القيم القديمة"
+    },
+    "auditLogs.newValues": {
+      "en": "New Values",
+      "ar": "القيم الجديدة"
+    },
+    "auditLogs.loadError": {
+      "en": "Failed to load audit logs.",
+      "ar": "فشل تحميل سجلات التدقيق."
+    },
+    "auditLogs.noLogs": {
+      "en": "No audit logs found",
+      "ar": "لا توجد سجلات تدقيق"
+    },
+    "auditLogs.noLogsDescription": {
+      "en": "No audit log entries match the selected filters.",
+      "ar": "لا توجد سجلات تدقيق مطابقة لعوامل التصفية المحددة."
+    },
+    "activity.title": {
+      "en": "Activity",
+      "ar": "النشاط"
+    },
+    "activity.by": {
+      "en": "By",
+      "ar": "بواسطة"
+    },
+    "activity.system": {
+      "en": "System",
+      "ar": "النظام"
+    },
+    "activity.today": {
+      "en": "Today",
+      "ar": "اليوم"
+    },
+    "activity.yesterday": {
+      "en": "Yesterday",
+      "ar": "أمس"
+    },
+    "activity.previous": {
+      "en": "Previous",
+      "ar": "السابق"
+    },
+    "activity.loadError": {
+      "en": "Failed to load activity data.",
+      "ar": "فشل تحميل بيانات النشاط."
+    },
+    "activity.noActivityDescription": {
+      "en": "No activity has been recorded for this employee yet.",
+      "ar": "لم يُسجَّل أي نشاط لهذا الموظف حتى الآن."
+    }
+  },
+  "reuse": [
+    {
+      "usedKey": "auditLogs.action",
+      "existingKey": "payrollHistory.action",
+      "files": [
+        "src/features/audit/components/AuditLogDetailDrawer.tsx",
+        "src/features/audit/pages/AuditLogListPage.tsx"
+      ],
+      "action": "needs-coordinator"
+    },
+    {
+      "usedKey": "auditLogs.clearFilters",
+      "existingKey": "payrollHistory.clearFilters",
+      "files": [
+        "src/features/audit/pages/AuditLogListPage.tsx"
+      ],
+      "action": "needs-coordinator"
+    },
+    {
+      "usedKey": "auditLogs.dateTime",
+      "existingKey": "payrollHistory.dateTime",
+      "files": [
+        "src/features/audit/components/AuditLogDetailDrawer.tsx",
+        "src/features/audit/pages/AuditLogListPage.tsx"
+      ],
+      "action": "needs-coordinator"
+    },
+    {
+      "usedKey": "auditLogs.entity",
+      "existingKey": "payrollHistory.entity",
+      "files": [
+        "src/features/audit/components/AuditLogDetailDrawer.tsx",
+        "src/features/audit/pages/AuditLogListPage.tsx"
+      ],
+      "action": "needs-coordinator"
+    },
+    {
+      "usedKey": "auditLogs.entityId",
+      "existingKey": "payrollHistory.entityId",
+      "files": [
+        "src/features/audit/components/AuditLogDetailDrawer.tsx",
+        "src/features/audit/pages/AuditLogListPage.tsx"
+      ],
+      "action": "needs-coordinator"
+    },
+    {
+      "usedKey": "auditLogs.totalRecords",
+      "existingKey": "payrollHistory.totalRecords",
+      "files": [
+        "src/features/audit/pages/AuditLogListPage.tsx"
+      ],
+      "action": "needs-coordinator"
+    },
+    {
+      "usedKey": "auditLogs.user",
+      "existingKey": "payrollHistory.user",
+      "files": [
+        "src/features/audit/components/AuditLogDetailDrawer.tsx",
+        "src/features/audit/pages/AuditLogListPage.tsx"
+      ],
+      "action": "needs-coordinator"
+    },
+    {
+      "usedKey": "activity.noActivity",
+      "existingKey": "myActivity.empty",
+      "files": [
+        "src/features/audit/components/ActivityTimeline.tsx"
+      ],
+      "action": "needs-coordinator"
+    },
+    {
+      "usedKey": "activity.next",
+      "existingKey": "common.next",
+      "files": [
+        "src/features/audit/components/ActivityTimeline.tsx"
+      ],
+      "action": "needs-coordinator"
+    }
+  ],
+  "componentFixes": [
+    {
+      "file": "src/features/audit/components/AuditLogDetailDrawer.tsx",
+      "line": 115,
+      "description": "Applied: replaced hardcoded English fallback `value={detail.userName ?? \"System\"}` with `t(\"activity.system\")` so AR users see \"النظام\" (DetailRow 'user' row). Depends on the coordinator adding activity.system (listed in keys) to BOTH dictionaries; until then this line would render the raw key, so please merge the key with this fix."
+    }
+  ],
+  "notes": "Scope: all 28 missing keys from the report for auditLogs.* (18) and activity.* (10); usage verified in ActivityTimeline.tsx, AuditLogDetailDrawer.tsx, AuditLogListPage.tsx (no other src/ usages; getEventDisplay.tsx only uses existing activity.event.*). 19 keys authored, 9 marked for reuse. REUSE rationale: every reused existingKey already has the exact en+ar value the components need, so repointing is zero visual change: auditLogs.action=payrollHistory.action (\"Action\"/\"الإجراء\"), clearFilters (\"Clear Filters\"/\"مسح عوامل التصفية\"), dateTime (\"Date & Time\"/\"التاريخ والوقت\"), entity (\"Entity\"/\"الكيان\"), entityId (\"Entity ID\"/\"معرف الكيان\"), totalRecords (\"Total Records: {count}\" — {count} matches t(\"auditLogs.totalRecords\", { count }) verbatim), user (\"User\"/\"المستخدم\"), activity.noActivity=myActivity.empty (\"No activity found\"/\"لا يوجد نشاط\", same feature), activity.next=common.next (\"Next\"/\"التالي\"). If the coordinator prefers namespace-local keys instead of repointing (same anti-coupling stance as g5 notes for navigation.*), add auditLogs.action/clearFilters/dateTime/entity/entityId/totalRecords/user and activity.noActivity/next with those same values — alternatives: myActivity.* carries identical values for action/dateTime/entity/totalRecords, and myActivity.entityId is \"Record ID\"/\"المعرّف\" if that phrasing is preferred over \"Entity ID\"/\"معرف الكيان\". I authored auditLogs.title deliberately (did NOT reuse navigation.auditLogs) because the codebase convention duplicates nav labels as page titles (navigation.tickets vs ticket.title). Intentional value duplicates: activity.loadError equals dashboard.activity.loadError (\"Failed to load activity data.\"/\"فشل تحميل بيانات النشاط.\") — I authored it because every feature keeps its own loadError key, but the coordinator may alias dashboard.activity.loadError instead of adding a third copy; auditLogs.title equals navigation.auditLogs by convention. Shared-file dependency: AuditLogDetailDrawer is rendered by BOTH src/features/audit/pages/AuditLogListPage.tsx and src/features/payroll/pages/PayrollProcessingHistoryPage.tsx, so any auditLogs.* decision affects the payroll history page too. Out-of-scope gaps (no keys in report, not fixed): AuditLogListPage.tsx lines 178-181 / 197-200 render raw enum options (Create, Update, Employee, ...) in the Action/Entity filter selects — needs auditLogs.action.* / auditLogs.entity.* mapping; AuditLogDetailDrawer.tsx:49 prints the literal \"[REDACTED]\" marker in old/new value JSON (left as-is, technical marker). Arabic follows the established ar block: سجل التدقيق، النشاط، المستخدم، الإجراء، الكيان، عنوان IP، القيم القديمة/القيم الجديدة، التاريخ والوقت، فشل تحميل .... Verification: tsc -b and eslint on the touched audit files both exit 0 after the component fix; translations.ts untouched."
+}

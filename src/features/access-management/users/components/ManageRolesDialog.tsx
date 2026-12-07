@@ -9,12 +9,21 @@ import {
   DialogTitle,
   Typography,
 } from "@mui/material";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
+import {
+  hasPermission,
+  isProtectedSuperAdminRoleName,
+  permissions,
+} from "../../../../app/authorization";
 import { useTranslation } from "../../../../app/i18n";
 import { useSnackbar } from "../../../../app/providers/SnackbarContext";
+import { useAuthStore } from "../../../auth/store/authStore";
+import { getAuthenticatedUserId } from "../../../auth/utils/tokenClaims";
 import { useUserRoles, useAvailableRoles } from "../hooks/useUserRoles";
 import { useAssignUserRoles, useRemoveUserRoles } from "../hooks/useUserRoleMutations";
+
+const SUPER_ADMIN_ROLE = "SuperAdmin";
 
 interface ManageRolesDialogProps {
   open: boolean;
@@ -31,30 +40,91 @@ export function ManageRolesDialog({
 }: ManageRolesDialogProps) {
   const { t } = useTranslation();
   const { showSuccess, showError } = useSnackbar();
-  const { data: userRolesData, isLoading: rolesLoading } = useUserRoles(userId);
-  const { data: availableRolesData, isLoading: availableLoading } = useAvailableRoles();
+  const { currentUser } = useAuthStore();
+
+  const isRoleSuperAdmin =
+    currentUser?.roles.some(
+      (role) => role.trim().toLowerCase() === SUPER_ADMIN_ROLE.toLowerCase(),
+    ) ?? false;
+  const canAssign = hasPermission(
+    currentUser?.permissions,
+    permissions.rolePermission.userRoleAssignUsers,
+  );
+  const canRemove = hasPermission(
+    currentUser?.permissions,
+    permissions.rolePermission.userRoleDelete,
+  );
+  const actorUserId = useMemo(() => getAuthenticatedUserId(), []);
+  const needsActorScope = !isRoleSuperAdmin && canAssign;
+
+  const {
+    data: userRolesData,
+    isLoading: rolesLoading,
+    isError: rolesError,
+  } = useUserRoles(userId);
+  const {
+    data: availableRolesData,
+    isLoading: availableLoading,
+    isError: availableError,
+  } = useAvailableRoles();
+  const {
+    data: actorRolesData,
+    isLoading: isLoadingActorScope,
+  } = useUserRoles(needsActorScope && open ? actorUserId ?? "" : "");
   const assignRoles = useAssignUserRoles();
   const removeRoles = useRemoveUserRoles();
 
   const currentRoles = userRolesData?.data ?? [];
   const allRoles = availableRolesData?.data ?? [];
+  const actorRoleIds = new Set(
+    (actorRolesData?.data ?? []).map((r) => r.id),
+  );
+  const isSuperAdmin = isRoleSuperAdmin;
   const [selectedToAdd, setSelectedToAdd] = useState<string[]>([]);
 
+  // The API returns failures as HTTP 400/403 with a message body, so
+  // surface that message when present. A UI permission check never
+  // guarantees backend authorization — the backend decides.
+  function apiErrorMessage(error: unknown, fallback: string): string {
+    const err = error as {
+      response?: { status?: number; data?: { message?: string } };
+    };
+    const serverMessage = err?.response?.data?.message;
+    if (serverMessage) return serverMessage;
+    const status = err?.response?.status;
+    if (status === 401 || status === 403) return t("users.roleAuthError");
+    return fallback;
+  }
+
   const currentRoleIds = currentRoles.map((r) => r.id);
-  const availableToAdd = allRoles.filter((r) => !currentRoleIds.includes(r.id));
+  const availableToAdd = canAssign
+    ? allRoles.filter(
+        (r) =>
+          !currentRoleIds.includes(r.id) &&
+          !isProtectedSuperAdminRoleName(r.name) &&
+          (isSuperAdmin || actorRoleIds.has(r.id)),
+      )
+    : [];
+  const availableIdSet = new Set(availableToAdd.map((r) => r.id));
+  const validSelectedIds = selectedToAdd.filter((id) =>
+    availableIdSet.has(id),
+  );
 
   function handleToggleAdd(roleId: string) {
-    setSelectedToAdd((prev) =>
-      prev.includes(roleId)
-        ? prev.filter((id) => id !== roleId)
-        : [...prev, roleId],
-    );
+    if (!canAssign) return;
+
+    setSelectedToAdd((prev) => {
+      const pruned = prev.filter((id) => availableIdSet.has(id));
+      return pruned.includes(roleId)
+        ? pruned.filter((id) => id !== roleId)
+        : [...pruned, roleId];
+    });
   }
 
   function handleAssign() {
-    if (selectedToAdd.length === 0) return;
+    if (!canAssign || validSelectedIds.length === 0) return;
     assignRoles.mutate(
-      { userId, roleIds: selectedToAdd },
+      { userId, roleIds: validSelectedIds },
       {
         onSuccess: (result) => {
           if (result.success) {
@@ -64,14 +134,15 @@ export function ManageRolesDialog({
             showError(result.message || t("users.roleAssignError"));
           }
         },
-        onError: () => {
-          showError(t("users.roleAssignError"));
+        onError: (error) => {
+          showError(apiErrorMessage(error, t("users.roleAssignError")));
         },
       },
     );
   }
 
   function handleRemove(roleId: string) {
+    if (!canRemove) return;
     removeRoles.mutate(
       { userId, roleIds: [roleId] },
       {
@@ -82,14 +153,17 @@ export function ManageRolesDialog({
             showError(result.message || t("users.roleRemoveError"));
           }
         },
-        onError: () => {
-          showError(t("users.roleRemoveError"));
+        onError: (error) => {
+          showError(apiErrorMessage(error, t("users.roleRemoveError")));
         },
       },
     );
   }
 
-  const isLoading = rolesLoading || availableLoading;
+  const isLoading =
+    rolesLoading ||
+    availableLoading ||
+    (needsActorScope && open && isLoadingActorScope);
   const isMutating = assignRoles.isPending || removeRoles.isPending;
 
   function handleClose() {
@@ -125,7 +199,11 @@ export function ManageRolesDialog({
                       label={role.name}
                       color="primary"
                       variant="outlined"
-                      onDelete={() => handleRemove(role.id)}
+                      onDelete={
+                        canRemove && !isProtectedSuperAdminRoleName(role.name)
+                          ? () => handleRemove(role.id)
+                          : undefined
+                      }
                       disabled={isMutating}
                       sx={{ fontWeight: 500 }}
                     />
@@ -134,7 +212,7 @@ export function ManageRolesDialog({
               </Box>
             )}
 
-            {availableToAdd.length > 0 && (
+            {canAssign && availableToAdd.length > 0 && (
               <Box>
                 <Typography variant="caption" sx={{ fontWeight: 600, color: "text.secondary", display: "block", mb: 1 }}>
                   {t("users.availableRoles")}
@@ -144,8 +222,8 @@ export function ManageRolesDialog({
                     <Chip
                       key={role.id}
                       label={role.name}
-                      variant={selectedToAdd.includes(role.id) ? "filled" : "outlined"}
-                      color={selectedToAdd.includes(role.id) ? "primary" : "default"}
+                      variant={validSelectedIds.includes(role.id) ? "filled" : "outlined"}
+                      color={validSelectedIds.includes(role.id) ? "primary" : "default"}
                       onClick={() => handleToggleAdd(role.id)}
                       disabled={isMutating}
                       sx={{ fontWeight: 500, cursor: "pointer" }}
@@ -155,11 +233,15 @@ export function ManageRolesDialog({
               </Box>
             )}
 
-            {currentRoles.length === 0 && availableToAdd.length === 0 && (
+            {rolesError || availableError ? (
+              <Typography variant="body2" sx={{ color: "error.main", py: 2 }}>
+                {t("users.rolesLoadError")}
+              </Typography>
+            ) : currentRoles.length === 0 && availableToAdd.length === 0 ? (
               <Typography variant="body2" sx={{ color: "text.secondary", py: 2 }}>
                 {t("common.noData")}
               </Typography>
-            )}
+            ) : null}
           </>
         )}
       </DialogContent>
@@ -167,7 +249,7 @@ export function ManageRolesDialog({
         <Button onClick={handleClose} sx={{ color: "text.secondary" }}>
           {t("common.cancel")}
         </Button>
-        {selectedToAdd.length > 0 && (
+        {canAssign && validSelectedIds.length > 0 && (
           <Button
             variant="contained"
             onClick={handleAssign}

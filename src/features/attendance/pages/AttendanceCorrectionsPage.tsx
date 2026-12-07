@@ -3,7 +3,6 @@ import {
   AlertTitle,
   Box,
   Button,
-  CssBaseline,
   FormControl,
   InputLabel,
   MenuItem,
@@ -15,98 +14,113 @@ import {
   TableRow,
   Typography,
 } from "@mui/material";
-import { useState, useEffect } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { hasPermission, permissions } from "../../../app/authorization";
-import { useTranslation } from "../../../app/i18n";
+import { formatDate, useTranslation } from "../../../app/i18n";
 import { useSnackbar } from "../../../app/providers/SnackbarContext";
 import { useAuthStore } from "../../auth/store/authStore";
 
 import {
+  ConfirmDialog,
   EmptyState,
   LoadingSkeleton,
   PageHeader,
+  PageShell,
+  StatusBadge,
+  TableRegion,
 } from "../../../components";
+import { getApiErrorMessage } from "../../../services/api/apiError";
 import {
   useAttendanceCorrectionsPending,
   useApproveAttendanceCorrection,
   useRejectAttendanceCorrection,
 } from "../hooks/useAttendanceCorrections";
 import { AttendanceCorrectionStatus } from "../types/attendance.types";
+import type { AttendanceCorrectionDto } from "../types/attendance.types";
+import {
+  getAttendanceStatusLabel,
+  getAttendanceStatusVariant,
+  isAttendanceCorrectionPending,
+} from "../utils/attendanceStatus";
 
 /* --- Correction Row Component --- */
 function CorrectionRow({
   correction,
-  getStatusLabel,
   onApprove,
   onReject,
   canApprove,
   canReject,
+  actionsDisabled,
   t,
 }: {
   correction: AttendanceCorrectionDto;
-  getStatusLabel: (status: AttendanceCorrectionStatus) => string;
   onApprove: (id: number) => void;
   onReject: (id: number, reason: string) => void;
   canApprove: boolean;
   canReject: boolean;
+  actionsDisabled: boolean;
   t: (key: string) => string;
 }) {
   return (
-    <TableRow
-      hover
-      sx={{
-        cursor: "pointer",
-        "&:hover": { backgroundColor: "action.hover" },
-      }}
-    >
+    <TableRow hover>
       <TableCell>
-        {correction.EmployeeName}
+        {correction.employeeName}
       </TableCell>
       <TableCell align="center">
-        {correction.Date || "-"}
+        {correction.date || "-"}
       </TableCell>
       <TableCell align="center">
-        {correction.OldCheckIn || "-"}
+        {correction.oldCheckIn || "-"}
       </TableCell>
       <TableCell align="center">
-        {correction.OldCheckOut || "-"}
+        {correction.oldCheckOut || "-"}
       </TableCell>
       <TableCell align="center">
-        {correction.NewCheckIn || "-"}
+        {correction.newCheckIn || "-"}
       </TableCell>
       <TableCell align="center">
-        {correction.NewCheckOut || "-"}
+        {correction.newCheckOut || "-"}
       </TableCell>
       <TableCell align="center">
-        {getStatusLabel(correction.OldStatus) || "-"}
+        <StatusBadge
+          label={getAttendanceStatusLabel(correction.oldStatus, t)}
+          variant={getAttendanceStatusVariant(correction.oldStatus)}
+          size="small"
+        />
       </TableCell>
       <TableCell align="center">
-        {getStatusLabel(correction.NewStatus) || "-"}
+        <StatusBadge
+          label={getAttendanceStatusLabel(correction.newStatus, t)}
+          variant={getAttendanceStatusVariant(correction.newStatus)}
+          size="small"
+        />
       </TableCell>
       <TableCell align="center">
-        {correction.Reason || "-"}
+        {correction.reason || "-"}
       </TableCell>
       <TableCell align="center">
-        {correction.CreatedOn ? new Date(correction.CreatedOn).toLocaleDateString() : "-"}
+        {correction.createdOn ? formatDate(correction.createdOn) : "-"}
       </TableCell>
       <TableCell align="center" sx={{ width: 120 }}>
-        {canApprove && correction.Status === AttendanceCorrectionStatus.Pending && (
+        {canApprove && isAttendanceCorrectionPending(correction.status) && (
           <Button
-            variant="outline"
+            variant="outlined"
             size="small"
-            onClick={() => onApprove(correction.Id)}
+            disabled={actionsDisabled}
+            onClick={() => onApprove(correction.id)}
           >
             {t("common.approve")}
           </Button>
         )}
-        {canReject && correction.Status === AttendanceCorrectionStatus.Pending && (
+        {canReject && isAttendanceCorrectionPending(correction.status) && (
           <Button
-            variant="outline"
+            variant="outlined"
             size="small"
-            sx={{ ml: 1 }}
-            onClick={() => onReject(correction.Id, correction.Reason || "")}
+            sx={{ ms: 1 }}
+            disabled={actionsDisabled}
+            onClick={() => onReject(correction.id, correction.reason || "")}
           >
             {t("common.reject")}
           </Button>
@@ -119,7 +133,7 @@ function CorrectionRow({
 export function AttendanceCorrectionsPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { showError } = useSnackbar();
+  const { showError, showSuccess } = useSnackbar();
   const { currentUser } = useAuthStore();
 
   const canViewCorrections = hasPermission(
@@ -150,21 +164,44 @@ export function AttendanceCorrectionsPage() {
   const approveMutation = useApproveAttendanceCorrection();
   const rejectMutation = useRejectAttendanceCorrection();
 
-  /* --- Refetch with fresh data --- */
-  useEffect(() => {
-    refetch();
-  }, [refetch]);
+  /* --- State for Status Filter --- */
+  const [statusFilter, setStatusFilter] = useState<number | "">("");
+
+  /* --- State for Approve Confirmation --- */
+  const [approveConfirmId, setApproveConfirmId] = useState<number | null>(null);
 
   /* --- State for Reject Modal --- */
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
   const [rejectCorrectionId, setRejectCorrectionId] = useState<number | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+  const rejectTriggerRef = useRef<HTMLElement | null>(null);
+  const rejectTitleId = useId();
 
-  const openRejectModal = (id: number, _originalReason: string) => {
+  const openRejectModal = (id: number) => {
+    rejectTriggerRef.current = document.activeElement as HTMLElement | null;
     setRejectCorrectionId(id);
     setRejectReason("");
     setRejectModalOpen(true);
   };
+
+  const closeRejectModal = () => {
+    setRejectModalOpen(false);
+    rejectTriggerRef.current?.focus();
+  };
+
+  useEffect(() => {
+    if (!rejectModalOpen) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setRejectModalOpen(false);
+        rejectTriggerRef.current?.focus();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [rejectModalOpen]);
 
   const handleRejectSubmit = () => {
     if (!rejectCorrectionId || !rejectReason.trim()) return;
@@ -177,54 +214,58 @@ export function AttendanceCorrectionsPage() {
       {
         onSuccess: (result) => {
           if (result.success) {
-            setRejectModalOpen(false);
+            closeRejectModal();
             setRejectReason("");
             refetch();
-            showError(result.message || t("common.operationSuccess"));
+            showSuccess(result.message || t("common.operationSuccess"));
           } else {
             showError(result.message || t("common.operationError"));
           }
         },
-        onError: () => {
-          showError(t("common.operationError"));
+        onError: (error) => {
+          showError(getApiErrorMessage(error, t("common.operationError")));
         },
       },
     );
   };
 
   const handleApprove = (id: number) => {
-    approveMutation.mutate(id, {
+    setApproveConfirmId(id);
+  };
+
+  const confirmApprove = () => {
+    if (approveConfirmId === null) return;
+
+    approveMutation.mutate(approveConfirmId, {
       onSuccess: (result) => {
         if (result.success) {
+          setApproveConfirmId(null);
+          showSuccess(result.message || t("common.operationSuccess"));
           refetch();
+          return;
         }
+
+        showError(result.message || t("common.operationError"));
+      },
+      onError: (error) => {
+        showError(getApiErrorMessage(error, t("common.operationError")));
       },
     });
   };
 
-  const handleReject = (id: number, originalReason: string) => {
-    openRejectModal(id, originalReason);
-  };
+  const actionsDisabled =
+    approveMutation.isPending ||
+    rejectMutation.isPending ||
+    approveConfirmId !== null;
 
-  /* --- Correction Status Label --- */
-  const getStatusLabel = (status: AttendanceCorrectionStatus): string => {
-    switch (status) {
-      case AttendanceCorrectionStatus.Pending:
-        return t("attendance.statusPending");
-      case AttendanceCorrectionStatus.Approved:
-        return t("attendance.statusApproved");
-      case AttendanceCorrectionStatus.Rejected:
-        return t("attendance.statusRejected");
-      default:
-        return "";
-    }
+  const handleReject = (id: number) => {
+    openRejectModal(id);
   };
 
   /* --- Loading State --- */
   if (isLoading) {
     return (
-      <Box sx={{ py: 4, px: 1 }}>
-        <CssBaseline />
+      <PageShell width="full" padding="page">
         <Box
           sx={{
             height: 400,
@@ -233,24 +274,24 @@ export function AttendanceCorrectionsPage() {
             alignItems: "center",
           }}
         >
-          <LoadingSkeleton rows={10} columns={18} variant="horizontal" />
+          <LoadingSkeleton rows={10} columns={18} />
         </Box>
-      </Box>
+      </PageShell>
     );
   }
 
   /* --- Error State --- */
   if (isError) {
     return (
-      <Box sx={{ py: 4 }}>
+      <PageShell width="full" sx={{ py: 4 }}>
         <Alert severity="error" sx={{ maxWidth: "md" }}>
           <AlertTitle>{t("attendance.loadError")}</AlertTitle>
-          {error?.message || t("attendance.loadError")}
+          {getApiErrorMessage(error, t("attendance.loadError"))}
           <Button size="small" onClick={() => refetch()} color="primary" sx={{ mt: 1 }}>
             {t("common.retry")}
           </Button>
         </Alert>
-      </Box>
+      </PageShell>
     );
   }
 
@@ -258,14 +299,10 @@ export function AttendanceCorrectionsPage() {
   const corrections = correctionsData?.data || [];
   if (corrections.length === 0) {
     return (
-      <Box sx={{ py: 4, textAlign: "center" }}>
-        <CssBaseline />
+      <PageShell width="full" sx={{ py: 4, textAlign: "center" }}>
         <EmptyState
-          icon={<>
-            <>{t("attendance.noCorrections")}</>
-          </>}
-          title={t("attendance.noCorrections")}
-          description={t("attendance.noCorrectionsDescription")}
+          title={t("attendance.noPendingCorrections")}
+          description={t("attendance.noPendingCorrectionsDescription")}
           action={canCreateCorrection && (
             <Button
               variant="contained"
@@ -275,19 +312,31 @@ export function AttendanceCorrectionsPage() {
             </Button>
           )}
         />
-      </Box>
+      </PageShell>
     );
   }
 
+  /* --- Client-side status filter over the loaded rows --- */
+  const filteredCorrections =
+    statusFilter === AttendanceCorrectionStatus.Pending
+      ? corrections.filter((correction) =>
+          isAttendanceCorrectionPending(correction.status),
+        )
+      : corrections;
+
   /* --- Toolbar --- */
   const toolbar = (
-    <Box sx={{ mb: 3, px: 1, flexWrap: "wrap", gap: 2, mb: 2 }}>
+    <Box sx={{ mb: 2, px: 1, flexWrap: "wrap", gap: 2 }}>
       <Box sx={{ flex: 1, minWidth: 200 }}>
         <FormControl fullWidth component="fieldset">
           <InputLabel htmlFor="corrections-status">{t("attendance.status")}</InputLabel>
           <Select
             id="corrections-status"
+            value={statusFilter}
             disabled={!canViewCorrections}
+            onChange={(event) =>
+              setStatusFilter(event.target.value as number | "")
+            }
           >
             <MenuItem value="">
               <em>{t("attendance.all")}</em>
@@ -310,7 +359,7 @@ export function AttendanceCorrectionsPage() {
 
       <Box sx={{ flex: 1, minWidth: 200, display: "flex", justifyContent: "flex-end" }}>
         <Button
-          variant="outline"
+          variant="outlined"
           disabled={!canViewCorrections}
           sx={{ mt: 1 }}
           onClick={() => refetch()}
@@ -322,7 +371,10 @@ export function AttendanceCorrectionsPage() {
   );
 
   return (
-    <Box sx={{ pt: 1, maxHeight: "calc(100vh - 200px)", overflow: "hidden" }}>
+    <PageShell
+      width="full"
+      sx={{ pt: 1, maxHeight: "calc(100vh - 200px)", overflow: "hidden" }}
+    >
       <PageHeader
         title={t("attendance.correctionsTitle")}
         subtitle={t("attendance.correctionsSubtitle")}
@@ -342,8 +394,8 @@ export function AttendanceCorrectionsPage() {
       </Box>
 
       <Box sx={{ pt: 1 }}>
-        <Box sx={{ sx: { overflowX: "auto" } }}>
-          <Table size="medium" aria-label="attendance corrections table">
+        <TableRegion label={t("navigation.corrections")}>
+          <Table size="medium">
             <TableHead>
               <TableRow>
                 <TableCell>{t("attendance.employee")}</TableCell>
@@ -360,25 +412,25 @@ export function AttendanceCorrectionsPage() {
               </TableRow>
             </TableHead>
             <TableBody>
-              {corrections.map((correction) => (
+              {filteredCorrections.map((correction) => (
                 <CorrectionRow
-                  key={correction.Id}
+                  key={correction.id}
                   correction={correction}
-                  getStatusLabel={getStatusLabel}
                   onApprove={handleApprove}
                   onReject={handleReject}
                   canApprove={canApproveCorrection}
                   canReject={canRejectCorrection}
+                  actionsDisabled={actionsDisabled}
                   t={t}
                 />
               ))}
             </TableBody>
           </Table>
-        </Box>
+        </TableRegion>
 
         <Box sx={{ py: 2, display: "flex", justifyContent: "flex-end" }}>
-          <Typography color="text.secondary" sx={{ mr: 1 }}>
-            {t("attendance.showing")} {corrections.length} {t("attendance.of")} {correctionsData?.totalCount || corrections.length} {t("attendance.corrections")}
+          <Typography color="text.secondary" sx={{ me: 1 }}>
+            {t("attendance.showing")} {filteredCorrections.length} {t("attendance.of")} {corrections.length} {t("attendance.corrections")}
           </Typography>
         </Box>
       </Box>
@@ -398,30 +450,53 @@ export function AttendanceCorrectionsPage() {
             justifyContent: "center",
             zIndex: 1300,
           }}
-          onClick={() => setRejectModalOpen(false)}
+          onClick={closeRejectModal}
         >
           <Box
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={rejectTitleId}
             sx={{ bgcolor: "background.paper", borderRadius: 2, p: 3, minWidth: 400 }}
             onClick={(e) => e.stopPropagation()}
           >
-            <Typography variant="h6" sx={{ mb: 2 }}>
+            <Typography id={rejectTitleId} variant="h6" sx={{ mb: 2 }}>
               {t("attendance.rejectReason")}
             </Typography>
             <Box
               component="textarea"
+              autoFocus
               value={rejectReason}
               onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setRejectReason(e.target.value)}
               sx={{ width: "100%", minHeight: 100, p: 1, borderRadius: 1, border: 1, borderColor: "divider" }}
             />
             <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1, mt: 2 }}>
-              <Button onClick={() => setRejectModalOpen(false)}>{t("common.cancel")}</Button>
-              <Button variant="contained" color="error" onClick={handleRejectSubmit}>
+              <Button onClick={closeRejectModal} disabled={rejectMutation.isPending}>
+                {t("common.cancel")}
+              </Button>
+              <Button
+                variant="contained"
+                color="error"
+                disabled={rejectMutation.isPending}
+                onClick={handleRejectSubmit}
+              >
                 {t("common.reject")}
               </Button>
             </Box>
           </Box>
         </Box>
       )}
-    </Box>
+
+      {/* Approve Confirmation Dialog */}
+      <ConfirmDialog
+        open={approveConfirmId !== null}
+        title={t("attendance.correctionApproveTitle")}
+        message={t("attendance.correctionApproveMessage")}
+        confirmLabel={t("common.approve")}
+        confirmColor="primary"
+        loading={approveMutation.isPending}
+        onConfirm={confirmApprove}
+        onCancel={() => setApproveConfirmId(null)}
+      />
+    </PageShell>
   );
 }

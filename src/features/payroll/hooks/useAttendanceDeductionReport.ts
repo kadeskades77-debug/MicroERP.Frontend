@@ -4,10 +4,10 @@ import { getAttendanceDeductionReport } from "../api/payrollApi";
 import { payrollKeys } from "../query-keys";
 import type { AttendanceDeductionReportFilterDto } from "../types/payroll.types";
 
-export function useAttendanceDeductionReport(filter: AttendanceDeductionReportFilterDto) {
+export function useAttendanceDeductionReport(filter: AttendanceDeductionReportFilterDto, enabled = true) {
   return useQuery({
     queryKey: payrollKeys.attendanceDeductionsReport(filter),
     queryFn: () => getAttendanceDeductionReport(filter),
-    enabled: filter.payrollPeriodId > 0,
+    enabled: enabled && filter.payrollPeriodId > 0,
   });
 }

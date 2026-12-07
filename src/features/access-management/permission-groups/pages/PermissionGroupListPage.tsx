@@ -5,13 +5,12 @@ import {
   Chip,
   IconButton,
   Pagination,
+  Skeleton,
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
-  TextField,
   Tooltip,
   Typography,
   useMediaQuery,
@@ -23,16 +22,21 @@ import { useNavigate } from "react-router-dom";
 import { hasPermission, permissions } from "../../../../app/authorization";
 import { useTranslation } from "../../../../app/i18n";
 import { useAuthStore } from "../../../auth/store/authStore";
-import {
-  EmptyState,
-  LoadingSkeleton,
-  PageError,
-  PageHeader,
-  StatusBadge,
-} from "../../../../components";
+import { AccessDenied, EmptyState, FilterBar, LoadingSkeleton, PageError, PageHeader, PageShell, SearchField, StatusBadge, TableRegion } from "../../../../components";
+import { rowKeyboardProps } from "../../../../components/tableRowKeyboard";
 import { usePermissionGroups } from "../hooks/usePermissionGroups";
 
 const PAGE_SIZE = 20;
+
+const visuallyHiddenSx = {
+  position: "absolute",
+  padding: 0,
+  margin: -1,
+  overflow: "hidden",
+  clip: "rect(0 0 0 0)",
+  whiteSpace: "nowrap",
+  border: 0,
+} as const;
 
 export function PermissionGroupListPage() {
   const { t } = useTranslation();
@@ -47,6 +51,12 @@ export function PermissionGroupListPage() {
   const { data, isLoading, isError, error } = usePermissionGroups(
     searchText || undefined,
   );
+  const {
+    data: totalGroupsData,
+    isError: isTotalError,
+  } = usePermissionGroups();
+  const hasTotalGroups = totalGroupsData !== undefined;
+  const totalGroups = totalGroupsData?.data?.length ?? 0;
 
   const canCreate = hasPermission(
     currentUser?.permissions,
@@ -57,9 +67,8 @@ export function PermissionGroupListPage() {
     permissions.rolePermission.permissionGroupView,
   );
 
-  const allGroups = data?.data ?? [];
-
   const filteredGroups = useMemo(() => {
+    const allGroups = data?.data ?? [];
     if (!searchText.trim()) return allGroups;
     const q = searchText.toLowerCase();
     return allGroups.filter(
@@ -68,7 +77,7 @@ export function PermissionGroupListPage() {
         g.key.toLowerCase().includes(q) ||
         (g.description?.toLowerCase().includes(q) ?? false),
     );
-  }, [allGroups, searchText]);
+  }, [data, searchText]);
 
   const totalPages = Math.max(1, Math.ceil(filteredGroups.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -84,7 +93,7 @@ export function PermissionGroupListPage() {
 
   if (!canView) {
     return (
-      <Box sx={{ maxWidth: 1400 }}>
+      <PageShell>
         <PageHeader
           title={t("permissionGroups.title")}
           subtitle={t("permissionGroups.subtitle")}
@@ -94,21 +103,14 @@ export function PermissionGroupListPage() {
           ]}
         />
         <Card elevation={0} sx={{ border: 1, borderColor: "divider", borderRadius: 3 }}>
-          <Box sx={{ py: 8, textAlign: "center" }}>
-            <Typography variant="h6" sx={{ color: "text.secondary", mb: 1 }}>
-              {t("employee.accessDenied")}
-            </Typography>
-            <Typography variant="body2" sx={{ color: "text.secondary" }}>
-              {t("permissionGroups.noPermission")}
-            </Typography>
-          </Box>
+          <AccessDenied />
         </Card>
-      </Box>
+      </PageShell>
     );
   }
 
   return (
-    <Box sx={{ maxWidth: 1400 }}>
+    <PageShell>
       <PageHeader
         title={t("permissionGroups.title")}
         subtitle={t("permissionGroups.subtitle")}
@@ -129,6 +131,36 @@ export function PermissionGroupListPage() {
         }
       />
 
+      {hasTotalGroups ? (
+        <Typography variant="body2" sx={{ mb: 2, color: "text.secondary" }}>
+          {t("permissionGroups.totalGroups", { count: String(totalGroups) })}
+        </Typography>
+      ) : isTotalError ? (
+        <Typography
+          variant="body2"
+          role="alert"
+          sx={{ mb: 2, color: "error.main" }}
+        >
+          {t("permissionGroups.totalCountError")}
+        </Typography>
+      ) : (
+        <Typography variant="body2" sx={{ mb: 2 }}>
+          <Box
+            component="span"
+            role="status"
+            aria-live="polite"
+            sx={visuallyHiddenSx}
+          >
+            {t("common.loading")}
+          </Box>
+          <Skeleton
+            variant="text"
+            sx={{ width: { xs: 140, sm: 180 } }}
+            aria-hidden="true"
+          />
+        </Typography>
+      )}
+
       <Card
         elevation={0}
         sx={{
@@ -137,29 +169,13 @@ export function PermissionGroupListPage() {
           borderRadius: 3,
         }}
       >
-        <Box
-          sx={{
-            display: "flex",
-            gap: 1.5,
-            p: 2.5,
-            borderBottom: 1,
-            borderColor: "divider",
-            flexWrap: "wrap",
-          }}
-        >
-          <TextField
-            size="small"
+        <FilterBar>
+          <SearchField
             placeholder={t("permissionGroups.searchPlaceholder")}
             value={searchText}
-            onChange={(e) => handleSearchChange(e.target.value)}
-            sx={{
-              minWidth: { xs: "100%", sm: 280 },
-              "& .MuiOutlinedInput-root": {
-                backgroundColor: "background.default",
-              },
-            }}
+            onChange={handleSearchChange}
           />
-        </Box>
+        </FilterBar>
 
         {isLoading && <LoadingSkeleton rows={5} columns={5} />}
 
@@ -188,7 +204,7 @@ export function PermissionGroupListPage() {
 
         {!isLoading && !isError && filteredGroups.length > 0 && (
           <>
-            <TableContainer sx={{ overflowX: "auto" }}>
+            <TableRegion label={t("permissionGroups.title")}>
               <Table size={isMobile ? "small" : "medium"} sx={{ minWidth: { xs: 540, sm: 700 } }}>
                 <TableHead>
                   <TableRow>
@@ -230,6 +246,9 @@ export function PermissionGroupListPage() {
                           backgroundColor: "action.hover",
                         },
                       }}
+                      {...rowKeyboardProps(() =>
+                        navigate(`/admin/permission-groups/${group.id}`),
+                      )}
                       onClick={() =>
                         navigate(`/admin/permission-groups/${group.id}`)
                       }
@@ -308,7 +327,7 @@ export function PermissionGroupListPage() {
                   ))}
                 </TableBody>
               </Table>
-            </TableContainer>
+            </TableRegion>
 
             {totalPages > 1 && (
               <Box
@@ -332,6 +351,6 @@ export function PermissionGroupListPage() {
           </>
         )}
       </Card>
-    </Box>
+    </PageShell>
   );
 }

@@ -1,5 +1,4 @@
 import {
-  Alert,
   Box,
   Button,
   Card,
@@ -19,67 +18,159 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   TextField,
+  Tooltip,
   Typography,
   useMediaQuery,
   useTheme,
 } from "@mui/material";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useId, useMemo, useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
 import { useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { hasPermission, permissions } from "../../../../app/authorization";
-import { useTranslation } from "../../../../app/i18n";
+import { formatDate, formatNumber, useTranslation } from "../../../../app/i18n";
 import { useSnackbar } from "../../../../app/providers/SnackbarContext";
 import { useAuthStore } from "../../../auth/store/authStore";
 import {
+  AccessDenied,
   ConfirmDialog,
   EmptyState,
+  FormError,
   LoadingSkeleton,
   PageError,
   PageHeader,
+  PageShell,
   SectionCard,
   StatusBadge,
+  TableRegion,
 } from "../../../../components";
+import { getApiErrorMessage } from "../../../../services/api/apiError";
 import {
   createEmployeeSalaryComponent,
-  deleteEmployeeSalaryComponent,
   updateEmployeeSalaryComponent,
 } from "../api/employeeSalaryComponentApi";
+import { useDeleteEmployeeSalaryComponent } from "../hooks/useDeleteEmployeeSalaryComponent";
 import { useEmployeeSalaryComponents } from "../hooks/useEmployeeSalaryComponents";
 import { useSalaryComponents } from "../hooks/useSalaryComponents";
 import { employeeSalaryComponentKeys } from "../query-keys";
+import { payrollKeys } from "../../query-keys";
 import {
   createEmployeeSalaryComponentSchema,
   type CreateEmployeeSalaryComponentFormData,
 } from "../schemas/employeeSalaryComponentSchema";
+import type { SalaryComponentDto } from "../types/salaryComponent.types";
+import { SalaryComponentType } from "../types/salaryComponent.types";
+import { normalizeSalaryComponentType } from "../../utils/payrollEnums";
 
 const TYPE_LABELS: Record<number, string> = {
-  1: "salaryComponent.typeBasic",
-  2: "salaryComponent.typeAllowance",
-  3: "salaryComponent.typeDeduction",
+  [SalaryComponentType.Basic]: "salaryComponent.typeBasic",
+  [SalaryComponentType.Allowance]: "salaryComponent.typeAllowance",
+  [SalaryComponentType.Deduction]: "salaryComponent.typeDeduction",
 };
 
+interface ComponentDisplay {
+  code: string;
+  name: string;
+  typeLabelKey: string | null;
+}
+
+// Verified backend constant (SalaryComponentCodes.Basic). BASIC is
+// identified by the component code from the loaded definitions list,
+// never by localized display names or guessed text.
+const BASIC_COMPONENT_CODE = "BASIC";
+
+type DeleteBlockReason = "basic" | "unresolved" | null;
+
+/**
+ * Fail closed: deletion is blocked whenever a row's component identity
+ * cannot be reliably resolved — definitions still loading, the
+ * definitions query failed, or the definition is missing from the list.
+ * Only a successfully resolved, non-BASIC definition allows deletion.
+ * This is UI-level protection, not a security boundary.
+ */
+function getDeleteBlockReason(
+  comp: { salaryComponentId: number },
+  lookup: Map<number, SalaryComponentDto>,
+  definitionsLoaded: boolean,
+): DeleteBlockReason {
+  if (!definitionsLoaded) return "unresolved";
+
+  const definition = lookup.get(comp.salaryComponentId);
+  if (!definition) return "unresolved";
+
+  return definition.code === BASIC_COMPONENT_CODE ? "basic" : null;
+}
+
+/**
+ * The employee-salary-component payload only carries `componentName`
+ * (the Arabic name). Code and type are resolved from the already-loaded
+ * `SalaryComponents` list, keyed by `salaryComponentId`. Missing entries
+ * degrade to safe fallbacks instead of empty labels.
+ */
+function resolveComponentDisplay(
+  comp: {
+    salaryComponentId: number;
+    componentName: string;
+  },
+  lookup: Map<number, SalaryComponentDto>,
+  language: string,
+): ComponentDisplay {
+  const definition = lookup.get(comp.salaryComponentId);
+
+  if (!definition) {
+    return {
+      code: "—",
+      name: comp.componentName || "—",
+      typeLabelKey: null,
+    };
+  }
+
+  const type = normalizeSalaryComponentType(definition.type);
+
+  return {
+    code: definition.code || "—",
+    name:
+      (language === "ar" ? definition.nameAr : definition.nameEn) ||
+      definition.nameEn ||
+      definition.nameAr ||
+      comp.componentName ||
+      "—",
+    typeLabelKey: type != null ? (TYPE_LABELS[type] ?? null) : null,
+  };
+}
+
 export function EmployeeSalaryComponentsPage() {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const navigate = useNavigate();
   const theme = useTheme();
-  const { showError, showSuccess } = useSnackbar();
+  const { showError, showSuccess, showSnackbar } = useSnackbar();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
+  const tableTitleId = useId();
   const { currentUser } = useAuthStore();
   const queryClient = useQueryClient();
   const { employeeId: empIdParam } = useParams<{ employeeId: string }>();
 
   const employeeId = Number(empIdParam);
 
+  const canView = hasPermission(
+    currentUser?.permissions,
+    permissions.payroll.view,
+  );
+
   const { data: componentsData, isLoading, isError, error } =
     useEmployeeSalaryComponents(employeeId);
-  const { data: allComponents } = useSalaryComponents();
+  const {
+    data: allComponents,
+    isSuccess: definitionsLoaded,
+  } = useSalaryComponents(canView);
+
+  const salaryComponents = componentsData?.data ?? [];
+  const activeComponents = allComponents?.data?.filter((c) => c.id) ?? [];
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -101,15 +192,43 @@ export function EmployeeSalaryComponentsPage() {
     permissions.payroll.delete,
   );
 
-  const createSchema = useMemo(
-    () => createEmployeeSalaryComponentSchema(t),
-    [t],
-  );
+  const createSchema = useMemo(() => {
+    // In edit mode, validation tolerates the row's own stored values
+    // (legacy rows may carry amount 0 or inverted dates) so that a pure
+    // reactivation is never blocked; any *edited* value must satisfy the
+    // strict rules.
+    const row =
+      editingId != null
+        ? salaryComponents.find((c) => c.id === editingId)
+        : undefined;
+
+    return createEmployeeSalaryComponentSchema(
+      t,
+      row
+        ? {
+            amount: row.amount,
+            effectiveFrom: row.effectiveFrom.split("T")[0],
+            effectiveTo: row.effectiveTo?.split("T")[0] ?? null,
+          }
+        : null,
+    );
+  }, [t, editingId, salaryComponents]);
+
+  const deleteEmployeeSalaryComponentMutation =
+    useDeleteEmployeeSalaryComponent(employeeId);
+
+  const componentLookup = useMemo(() => {
+    const lookup = new Map<number, SalaryComponentDto>();
+    for (const component of allComponents?.data ?? []) {
+      lookup.set(component.id, component);
+    }
+    return lookup;
+  }, [allComponents]);
 
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     setValue,
     reset,
     formState: { errors },
@@ -117,9 +236,10 @@ export function EmployeeSalaryComponentsPage() {
     resolver: zodResolver(createSchema),
   });
 
-  const activeComponents =
-    allComponents?.data?.filter((c) => c.id) ?? [];
-  const salaryComponents = componentsData?.data ?? [];
+  const watchSalaryComponentId = useWatch({
+    control,
+    name: "salaryComponentId",
+  });
 
   function handleOpenCreate() {
     setEditingId(null);
@@ -161,14 +281,20 @@ export function EmployeeSalaryComponentsPage() {
   async function onSubmit(
     data: CreateEmployeeSalaryComponentFormData,
   ) {
+    if (isSubmitting) return;
     setServerError("");
     setIsSubmitting(true);
+
+    // The backend update service only applies non-null values and the
+    // create DTO is `DateOnly?`. An empty date input must never travel
+    // as "" — serialize it as null so the existing date is preserved.
+    const effectiveTo = data.effectiveTo ? data.effectiveTo : null;
 
     try {
       if (editingId) {
         const result = await updateEmployeeSalaryComponent(editingId, {
           effectiveFrom: data.effectiveFrom,
-          effectiveTo: data.effectiveTo,
+          effectiveTo,
           amount: data.amount,
           isActiveComponent: data.isActiveComponent,
         });
@@ -177,33 +303,75 @@ export function EmployeeSalaryComponentsPage() {
           void queryClient.invalidateQueries({
             queryKey: employeeSalaryComponentKeys.byEmployee(employeeId),
           });
+          void queryClient.invalidateQueries({
+            queryKey: payrollKeys.auditHistoryRoot(),
+          });
           handleClose();
         } else {
-          setServerError(result.message);
+          setServerError(
+            result.message || t("employeeSalaryComponent.updateError"),
+          );
         }
       } else {
-        const result = await createEmployeeSalaryComponent(data);
+        // The backend enforces a unique (employee, component) index that
+        // includes inactive rows. A duplicate POST would fail with a
+        // generic server error, so intercept it here: an existing
+        // inactive row is routed through the edit (PUT) flow for
+        // reactivation, and an active duplicate is rejected with a
+        // localized message.
+        const existing = salaryComponents.find(
+          (c) => c.salaryComponentId === data.salaryComponentId,
+        );
+        if (existing) {
+          if (!existing.isActiveComponent && canUpdate) {
+            // Reactivation requires the PUT contract, so only route into
+            // the edit flow when the user holds the update permission.
+            handleClose();
+            handleOpenEdit(existing);
+            showSnackbar(
+              t("employeeSalaryComponent.existingInactive"),
+              "info",
+            );
+            return;
+          }
+          setServerError(
+            existing.isActiveComponent
+              ? t("employeeSalaryComponent.duplicateActive")
+              : t("employeeSalaryComponent.existingInactive"),
+          );
+          return;
+        }
+
+        const result = await createEmployeeSalaryComponent({
+          ...data,
+          effectiveTo,
+        });
         if (result.success) {
           showSuccess(t("employeeSalaryComponent.createSuccess"));
           void queryClient.invalidateQueries({
             queryKey: employeeSalaryComponentKeys.byEmployee(employeeId),
           });
+          void queryClient.invalidateQueries({
+            queryKey: payrollKeys.auditHistoryRoot(),
+          });
           handleClose();
         } else {
-          setServerError(result.message);
+          setServerError(
+            result.message || t("employeeSalaryComponent.createError"),
+          );
         }
       }
-    } catch {
-      setServerError(
+    } catch (requestError) {
+      // Axios throws on HTTP 400 (e.g. duplicate active component), so
+      // surface the backend message when it carries one.
+      const message = getApiErrorMessage(
+        requestError,
         editingId
           ? t("employeeSalaryComponent.updateError")
           : t("employeeSalaryComponent.createError"),
       );
-      showError(
-        editingId
-          ? t("employeeSalaryComponent.updateError")
-          : t("employeeSalaryComponent.createError"),
-      );
+      setServerError(message);
+      showError(message);
     } finally {
       setIsSubmitting(false);
     }
@@ -214,31 +382,68 @@ export function EmployeeSalaryComponentsPage() {
     setDeleteDialogOpen(true);
   }
 
-  async function handleDeleteConfirm() {
+  function handleDeleteConfirm() {
     if (!deletingId) return;
 
-    try {
-      const result = await deleteEmployeeSalaryComponent(deletingId);
-      if (result.success) {
-        showSuccess(t("employeeSalaryComponent.deleteSuccess"));
-        void queryClient.invalidateQueries({
-          queryKey: employeeSalaryComponentKeys.byEmployee(employeeId),
-        });
-      } else {
-        showError(
-          result.message || t("employeeSalaryComponent.deleteError"),
-        );
-      }
-    } catch {
-      showError(t("employeeSalaryComponent.deleteError"));
+    // Defense in depth (fail closed): never issue the deactivation
+    // request for the BASIC component, for a row whose identity cannot
+    // be resolved, or for a stale/missing row — even if the dialog was
+    // opened through an unexpected path.
+    const target = salaryComponents.find((c) => c.id === deletingId);
+    const blockReason: DeleteBlockReason = target
+      ? getDeleteBlockReason(target, componentLookup, definitionsLoaded)
+      : "unresolved";
+    if (blockReason) {
+      setDeleteDialogOpen(false);
+      setDeletingId(null);
+      showError(
+        blockReason === "basic"
+          ? t("employeeSalaryComponent.basicDeleteProtected")
+          : t("employeeSalaryComponent.deleteUnavailable"),
+      );
+      return;
     }
-    setDeleteDialogOpen(false);
-    setDeletingId(null);
+
+    const id = deletingId;
+
+    deleteEmployeeSalaryComponentMutation.mutate(id, {
+      onSuccess: () => {
+        showSuccess(t("employeeSalaryComponent.deleteSuccess"));
+      },
+      onError: (requestError) => {
+        showError(
+          getApiErrorMessage(
+            requestError,
+            t("employeeSalaryComponent.deleteError"),
+          ),
+        );
+      },
+      onSettled: () => {
+        setDeleteDialogOpen(false);
+        setDeletingId(null);
+      },
+    });
   }
 
-  if (!employeeId) {
+  if (!canView) {
     return (
-      <Box sx={{ maxWidth: 1200 }}>
+      <PageShell maxWidth={1200}>
+        <PageHeader
+          title={t("employeeSalaryComponent.title")}
+          subtitle={t("employeeSalaryComponent.subtitle")}
+          breadcrumbs={[
+            { label: t("common.home"), to: "/dashboard" },
+            { label: t("employeeSalaryComponent.title") },
+          ]}
+        />
+        <AccessDenied />
+      </PageShell>
+    );
+  }
+
+  if (!(employeeId > 0)) {
+    return (
+      <PageShell maxWidth={1200}>
         <PageHeader
           title={t("employeeSalaryComponent.title")}
           subtitle={t("employeeSalaryComponent.subtitle")}
@@ -266,13 +471,14 @@ export function EmployeeSalaryComponentsPage() {
             </Button>
           </Box>
         </SectionCard>
-      </Box>
+      </PageShell>
     );
   }
 
   return (
-    <Box sx={{ maxWidth: 1200 }}>
+    <PageShell maxWidth={1200}>
       <PageHeader
+        titleId={tableTitleId}
         title={t("employeeSalaryComponent.title")}
         subtitle={t("employeeSalaryComponent.subtitle")}
         breadcrumbs={[
@@ -286,6 +492,10 @@ export function EmployeeSalaryComponentsPage() {
             <Button
               variant="contained"
               onClick={handleOpenCreate}
+              // The duplicate interception in onSubmit inspects the loaded
+              // employee list; block creation while that list is loading
+              // or failed so a stale/empty list cannot bypass it.
+              disabled={isLoading || isError}
               startIcon={<Box component="span" sx={{ fontSize: "1.1em" }}>+</Box>}
             >
               {t("employeeSalaryComponent.create")}
@@ -327,7 +537,7 @@ export function EmployeeSalaryComponentsPage() {
         )}
 
         {!isLoading && !isError && salaryComponents.length > 0 && (
-          <TableContainer sx={{ overflowX: "auto" }}>
+          <TableRegion labelId={tableTitleId}>
             <Table
               size={isMobile ? "small" : "medium"}
               sx={{ minWidth: { xs: 600, sm: 800 } }}
@@ -351,86 +561,124 @@ export function EmployeeSalaryComponentsPage() {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {salaryComponents.map((comp) => (
-                  <TableRow key={comp.id} hover>
-                    <TableCell>
-                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                        {comp.salaryComponentCode}
-                      </Typography>
-                    </TableCell>
-                    <TableCell>
-                      <Typography variant="body2">
-                        {comp.salaryComponentName}
-                      </Typography>
-                    </TableCell>
-                    {!isMobile && (
+                {salaryComponents.map((comp) => {
+                  const display = resolveComponentDisplay(
+                    comp,
+                    componentLookup,
+                    language,
+                  );
+                  const deleteBlockReason = getDeleteBlockReason(
+                    comp,
+                    componentLookup,
+                    definitionsLoaded,
+                  );
+
+                  return (
+                    <TableRow key={comp.id} hover>
                       <TableCell>
-                        <Chip
-                          label={t(TYPE_LABELS[comp.salaryComponentType] ?? "")}
-                          size="small"
-                          variant="outlined"
-                        />
-                      </TableCell>
-                    )}
-                    <TableCell>
-                      <Typography
-                        variant="body2"
-                        sx={{ fontVariantNumeric: "tabular-nums" }}
-                      >
-                        {comp.amount.toLocaleString()}
-                      </Typography>
-                    </TableCell>
-                    <TableCell>
-                      <Typography variant="body2">
-                        {new Date(comp.effectiveFrom).toLocaleDateString()}
-                      </Typography>
-                    </TableCell>
-                    {!isMobile && (
-                      <TableCell>
-                        <Typography variant="body2">
-                          {comp.effectiveTo
-                            ? new Date(comp.effectiveTo).toLocaleDateString()
-                            : "—"}
+                        <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                          {display.code}
                         </Typography>
                       </TableCell>
-                    )}
-                    <TableCell>
-                      <StatusBadge
-                        label={
-                          comp.isActiveComponent
-                            ? t("employeeSalaryComponent.active")
-                            : t("employeeSalaryComponent.inactive")
-                        }
-                        variant={comp.isActiveComponent ? "active" : "default"}
-                      />
-                    </TableCell>
-                    <TableCell sx={{ textAlign: "end" }}>
-                      <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 0.5 }}>
-                        {canUpdate && (
-                          <Button
-                            size="small"
-                            onClick={() => handleOpenEdit(comp)}
-                            sx={{ color: "text.secondary" }}
-                          >
-                            {t("common.edit")}
-                          </Button>
-                        )}
-                        {canDelete && (
-                          <Button
-                            size="small"
-                            onClick={() => handleDeleteClick(comp.id)}
-                            sx={{ color: "error.main" }}
-                          >
-                            {t("common.delete")}
-                          </Button>
-                        )}
-                      </Box>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                      <TableCell>
+                        <Typography variant="body2">
+                          {display.name}
+                        </Typography>
+                      </TableCell>
+                      {!isMobile && (
+                        <TableCell>
+                          {display.typeLabelKey ? (
+                            <Chip
+                              label={t(display.typeLabelKey)}
+                              size="small"
+                              variant="outlined"
+                            />
+                          ) : (
+                            <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                              —
+                            </Typography>
+                          )}
+                        </TableCell>
+                      )}
+                      <TableCell>
+                        <Typography
+                          variant="body2"
+                          sx={{ fontVariantNumeric: "tabular-nums" }}
+                        >
+                          {formatNumber(comp.amount)}
+                        </Typography>
+                      </TableCell>
+                      <TableCell>
+                        <Typography variant="body2">
+                          {formatDate(comp.effectiveFrom)}
+                        </Typography>
+                      </TableCell>
+                      {!isMobile && (
+                        <TableCell>
+                          <Typography variant="body2">
+                            {comp.effectiveTo
+                              ? formatDate(comp.effectiveTo)
+                              : "—"}
+                          </Typography>
+                        </TableCell>
+                      )}
+                      <TableCell>
+                        <StatusBadge
+                          label={
+                            comp.isActiveComponent
+                              ? t("employeeSalaryComponent.active")
+                              : t("employeeSalaryComponent.inactive")
+                          }
+                          variant={comp.isActiveComponent ? "active" : "default"}
+                        />
+                      </TableCell>
+                      <TableCell sx={{ textAlign: "end" }}>
+                        <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 0.5 }}>
+                          {canUpdate && (
+                            <Button
+                              size="small"
+                              onClick={() => handleOpenEdit(comp)}
+                              sx={{ color: "text.secondary" }}
+                            >
+                              {t("common.edit")}
+                            </Button>
+                          )}
+                          {canDelete && (
+                            <Tooltip
+                              title={
+                                deleteBlockReason === "basic"
+                                  ? t(
+                                      "employeeSalaryComponent.basicDeleteProtected",
+                                    )
+                                  : deleteBlockReason === "unresolved"
+                                    ? t(
+                                        "employeeSalaryComponent.deleteUnavailable",
+                                      )
+                                    : ""
+                              }
+                            >
+                              <span>
+                                <Button
+                                  size="small"
+                                  disabled={deleteBlockReason != null}
+                                  onClick={() =>
+                                    handleDeleteClick(comp.id)
+                                  }
+                                  sx={{ color: "error.main" }}
+                                >
+                                  {t("common.delete")}
+                                </Button>
+                              </span>
+                            </Tooltip>
+                          )}
+                        </Box>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
-          </TableContainer>
+          </TableRegion>
         )}
       </Card>
 
@@ -447,11 +695,7 @@ export function EmployeeSalaryComponentsPage() {
         </DialogTitle>
         <Divider />
         <DialogContent>
-          {serverError && (
-            <Alert severity="error" sx={{ mb: 2, borderRadius: 2 }}>
-              {serverError}
-            </Alert>
-          )}
+          {serverError && <FormError message={serverError} />}
 
           <Grid container spacing={2} sx={{ mt: 1 }}>
             {!editingId && (
@@ -461,20 +705,34 @@ export function EmployeeSalaryComponentsPage() {
                     {t("employeeSalaryComponent.selectComponent")}
                   </InputLabel>
                   <Select
-                    value={watch("salaryComponentId") ?? ""}
+                    value={watchSalaryComponentId ?? ""}
                     label={t("employeeSalaryComponent.selectComponent")}
                     onChange={(e) =>
                       setValue("salaryComponentId", e.target.value as number)
                     }
                   >
-                    {activeComponents.map((c) => (
-                      <MenuItem key={c.id} value={c.id}>
-                        {c.code} — {c.nameEn}
-                      </MenuItem>
-                    ))}
+                    {activeComponents.map((c) => {
+                      const assignedActive = salaryComponents.some(
+                        (row) =>
+                          row.salaryComponentId === c.id &&
+                          row.isActiveComponent,
+                      );
+                      return (
+                        <MenuItem
+                          key={c.id}
+                          value={c.id}
+                          disabled={assignedActive}
+                        >
+                          {c.code} —{" "}
+                          {(language === "ar" ? c.nameAr : c.nameEn) ||
+                            c.nameEn ||
+                            c.nameAr}
+                        </MenuItem>
+                      );
+                    })}
                   </Select>
                   {errors.salaryComponentId && (
-                    <Typography variant="caption" color="error" sx={{ mt: 0.5, ml: 1.5 }}>
+                    <Typography variant="caption" color="error" sx={{ mt: 0.5, ms: 1.5 }}>
                       {errors.salaryComponentId.message}
                     </Typography>
                   )}
@@ -499,7 +757,12 @@ export function EmployeeSalaryComponentsPage() {
                 fullWidth
                 slotProps={{ inputLabel: { shrink: true } }}
                 error={!!errors.effectiveTo}
-                helperText={errors.effectiveTo?.message}
+                helperText={
+                  errors.effectiveTo?.message ??
+                  (editingId
+                    ? t("employeeSalaryComponent.effectiveToHint")
+                    : "")
+                }
                 {...register("effectiveTo")}
               />
             </Grid>
@@ -513,12 +776,18 @@ export function EmployeeSalaryComponentsPage() {
                 {...register("amount", { valueAsNumber: true })}
               />
             </Grid>
-            <Grid size={{ xs: 12 }}>
-              <FormControlLabel
-                control={<Switch {...register("isActiveComponent")} />}
-                label={t("employeeSalaryComponent.isActive")}
-              />
-            </Grid>
+            {/* The backend create operation always stores the component
+                as active, so the active/inactive switch is only shown in
+                edit mode where the PUT contract honors it (including
+                reactivation of a deactivated row). */}
+            {editingId != null && (
+              <Grid size={{ xs: 12 }}>
+                <FormControlLabel
+                  control={<Switch {...register("isActiveComponent")} />}
+                  label={t("employeeSalaryComponent.isActive")}
+                />
+              </Grid>
+            )}
           </Grid>
         </DialogContent>
         <DialogActions>
@@ -535,13 +804,13 @@ export function EmployeeSalaryComponentsPage() {
         message={t("employeeSalaryComponent.deleteMessage")}
         confirmLabel={t("common.delete")}
         confirmColor="error"
-        loading={isSubmitting}
+        loading={deleteEmployeeSalaryComponentMutation.isPending}
         onConfirm={handleDeleteConfirm}
         onCancel={() => {
           setDeleteDialogOpen(false);
           setDeletingId(null);
         }}
       />
-    </Box>
+    </PageShell>
   );
 }

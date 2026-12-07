@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { employeeKeys } from "../../employee/query-keys";
 import { assignDepartmentManager } from "../api/departmentApi";
 import { departmentKeys } from "../query-keys";
 
@@ -16,10 +17,13 @@ export function useAssignDepartmentManager() {
     }) => assignDepartmentManager(departmentId, data),
     onSuccess: (_data, variables) => {
       void queryClient.invalidateQueries({
-        queryKey: departmentKeys.detail(variables.departmentId),
+        queryKey: departmentKeys.all,
       });
       void queryClient.invalidateQueries({
-        queryKey: departmentKeys.lists(),
+        queryKey: employeeKeys.detail(variables.data.managerEmployeeId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: employeeKeys.lists(),
       });
     },
   });

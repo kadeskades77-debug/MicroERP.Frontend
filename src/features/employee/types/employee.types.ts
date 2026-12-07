@@ -1,5 +1,3 @@
-import type { ApiResult } from "../../../services/api/types";
-
 export interface EmployeeDto {
   id: number;
   fullName: string;
@@ -12,6 +10,8 @@ export interface EmployeeDto {
   positionId: number | null;
   positionCode: string | null;
   positionName: string | null;
+  workScheduleId: number | null;
+  workScheduleName: string | null;
   status: EmployeeStatus;
 }
 
@@ -33,6 +33,8 @@ export interface EmployeeListDto {
 export interface LookupDto {
   value: string;
   text: string;
+  nameAr?: string | null;
+  nameEn?: string | null;
 }
 
 export interface CreateEmployeeDto {
@@ -68,18 +70,36 @@ export interface ChangeEmployeeStatusDto {
 }
 
 export const EmployeeStatus = {
-  Active: 1,
-  OnLeave: 2,
-  Suspended: 3,
-  Resigned: 4,
-  Deactivated: 5,
+  Active: "Active",
+  OnLeave: "OnLeave",
+  Suspended: "Suspended",
+  Resigned: "Resigned",
+  Deactivated: "Deactivated",
 } as const;
+
+export const EMPLOYEE_STATUSES = [
+  EmployeeStatus.Active,
+  EmployeeStatus.OnLeave,
+  EmployeeStatus.Suspended,
+  EmployeeStatus.Resigned,
+  EmployeeStatus.Deactivated,
+] as const;
 
 export type EmployeeStatus = (typeof EmployeeStatus)[keyof typeof EmployeeStatus];
 
-export type EmployeeListResponse = ApiResult<EmployeeListDto[]>;
-export type EmployeeDetailsResponse = ApiResult<EmployeeDto>;
-export type EmployeeLookupResponse = ApiResult<LookupDto[]>;
+export interface EmployeeByDepartmentDto {
+  departmentId: number;
+  departmentName: string;
+  departmentNameAr?: string;
+  employeeCount: number;
+}
+
+export interface EmployeeReportsSummaryDto {
+  totalEmployees: number;
+  activeEmployees: number;
+  inactiveEmployees: number;
+  byDepartment: EmployeeByDepartmentDto[];
+}
 
 export type EmployeeSearchBy =
   | "Name"
@@ -94,8 +114,9 @@ export interface EmployeeListFilters {
 }
 
 export function getLocalizedName(
-  item: { nameAr: string; nameEn: string },
+  item: { nameAr?: string | null; nameEn?: string | null; text?: string },
   language: string,
 ): string {
-  return language === "ar" ? item.nameAr : item.nameEn;
+  const name = language === "ar" ? item.nameAr : item.nameEn;
+  return name || item.nameAr || item.nameEn || item.text || "";
 }

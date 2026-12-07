@@ -135,10 +135,6 @@ export function createVacancySchema(t: TFunction) {
     });
 }
 
-export function updateVacancySchema(t: TFunction) {
-  return createVacancySchema(t);
-}
-
 export type CreateVacancyFormData = z.infer<
   ReturnType<typeof createVacancySchema>
 >;

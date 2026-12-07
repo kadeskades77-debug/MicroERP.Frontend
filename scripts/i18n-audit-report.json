@@ -1,0 +1,144 @@
+{
+  "stats": {
+    "enKeys": 3496,
+    "arKeys": 3496,
+    "usedKeys": 3060,
+    "dynamicCalls": 32,
+    "rawProps": 0
+  },
+  "missingEn": [],
+  "missingAr": [],
+  "enNotAr": [],
+  "arNotEn": [],
+  "dynamic": [
+    {
+      "file": "src/features/attendance/components/PeriodSelector.tsx",
+      "expr": "attendance.months.${...}"
+    },
+    {
+      "file": "src/features/attendance/pages/AttendanceEmployeePerformanceHistoryPage.tsx",
+      "expr": "attendance.months.${...}"
+    },
+    {
+      "file": "src/features/attendance/pages/AttendanceEmployeePerformanceHistoryPage.tsx",
+      "expr": "attendance.months.${...}"
+    },
+    {
+      "file": "src/features/attendance/pages/AttendanceEmployeePerformanceHistoryPage.tsx",
+      "expr": "attendance.months.${...}"
+    },
+    {
+      "file": "src/features/attendance/pages/AttendanceEmployeePerformanceHistoryPage.tsx",
+      "expr": "attendance.months.${...}"
+    },
+    {
+      "file": "src/features/attendance/pages/AttendanceEmployeePerformanceHistoryPage.tsx",
+      "expr": "attendance.months.${...}"
+    },
+    {
+      "file": "src/features/attendance/pages/AttendanceEmployeePerformancePage.tsx",
+      "expr": "attendance.months.${...}"
+    },
+    {
+      "file": "src/features/attendance/pages/AttendancePerformancePeriodDetailPage.tsx",
+      "expr": "attendance.months.${...}"
+    },
+    {
+      "file": "src/features/attendance/pages/AttendancePerformancePeriodDetailPage.tsx",
+      "expr": "attendance.months.${...}"
+    },
+    {
+      "file": "src/features/attendance/pages/MyAttendancePage.tsx",
+      "expr": "attendance.months.${...}"
+    },
+    {
+      "file": "src/features/attendance/pages/MyAttendancePage.tsx",
+      "expr": "attendance.months.${...}"
+    },
+    {
+      "file": "src/features/attendance/pages/MyAttendancePage.tsx",
+      "expr": "myAttendance.${...}"
+    },
+    {
+      "file": "src/features/attendance/pages/MyPerformancePage.tsx",
+      "expr": "attendance.months.${...}"
+    },
+    {
+      "file": "src/features/attendance/pages/MyPerformancePage.tsx",
+      "expr": "myPerformance.${...}"
+    },
+    {
+      "file": "src/features/attendance/pages/MyPerformancePage.tsx",
+      "expr": "myPerformance.${...}"
+    },
+    {
+      "file": "src/features/attendance/utils/exportPerformance.ts",
+      "expr": "attendance.performance.${...}"
+    },
+    {
+      "file": "src/features/dashboard/pages/DashboardPage.tsx",
+      "expr": "dashboard.attendance.${...}"
+    },
+    {
+      "file": "src/features/dashboard/pages/DashboardPage.tsx",
+      "expr": "dashboard.evaluation.${...}"
+    },
+    {
+      "file": "src/features/dashboard/pages/DashboardPage.tsx",
+      "expr": "dashboard.evaluation.${...}"
+    },
+    {
+      "file": "src/features/dashboard/pages/DashboardPage.tsx",
+      "expr": "dashboard.leave.${...}"
+    },
+    {
+      "file": "src/features/dashboard/pages/DashboardPage.tsx",
+      "expr": "dashboard.leave.${...}"
+    },
+    {
+      "file": "src/features/dashboard/pages/DashboardPage.tsx",
+      "expr": "dashboard.leave.${...}"
+    },
+    {
+      "file": "src/features/dashboard/pages/DashboardPage.tsx",
+      "expr": "dashboard.payroll.${...}"
+    },
+    {
+      "file": "src/features/dashboard/pages/DashboardPage.tsx",
+      "expr": "dashboard.payroll.${...}"
+    },
+    {
+      "file": "src/features/dashboard/pages/DashboardPage.tsx",
+      "expr": "dashboard.documents.${...}"
+    },
+    {
+      "file": "src/features/employee/components/EmployeeLeaveSection.tsx",
+      "expr": "employee.leave.${...}"
+    },
+    {
+      "file": "src/features/employee/components/EmployeeLeaveSection.tsx",
+      "expr": "employee.leave.${...}"
+    },
+    {
+      "file": "src/features/employee-evaluation/pages/EmployeeEvaluationReportsPage.tsx",
+      "expr": "dashboard.evaluation.${...}"
+    },
+    {
+      "file": "src/features/employee-evaluation/pages/EmployeeEvaluationReportsPage.tsx",
+      "expr": "dashboard.evaluation.${...}"
+    },
+    {
+      "file": "src/features/payroll/pages/PayrollComparisonPage.tsx",
+      "expr": "payroll.comparison.status${...}"
+    },
+    {
+      "file": "src/features/recruitment/components/EvaluationDialog.tsx",
+      "expr": "recruitment.evaluations.${...}"
+    },
+    {
+      "file": "src/features/recruitment/components/EvaluationDialog.tsx",
+      "expr": "recruitment.evaluations.${...}"
+    }
+  ],
+  "rawProps": []
+}

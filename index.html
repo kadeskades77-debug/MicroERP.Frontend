@@ -1,10 +1,44 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" dir="ltr">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>microerp-frontend</title>
+    <script>
+      /* Prepaint: apply persisted language/direction and colour scheme
+         before React mounts so the first paint is already correct.
+         Mirrors AppSettingsProvider (key "appLanguage", default "en") and
+         the theme canvas tokens in src/app/theme/tokens.ts. */
+      (function () {
+        var root = document.documentElement;
+        var lang = "en";
+        var mode = "light";
+        try {
+          var storedLang = localStorage.getItem("appLanguage");
+          if (storedLang === "ar" || storedLang === "en") lang = storedLang;
+          var storedMode = localStorage.getItem("appThemeMode");
+          if (storedMode === "dark" || storedMode === "light") mode = storedMode;
+        } catch (e) {
+          /* storage unavailable: keep defaults */
+        }
+        root.lang = lang;
+        root.dir = lang === "ar" ? "rtl" : "ltr";
+        var style = document.createElement("style");
+        style.textContent =
+          "html:not(:has(#root > *)){" +
+          "color-scheme:" + mode +
+          ";background-color:" + (mode === "dark" ? "#0B0F19" : "#F8FAFC") +
+          "}";
+        document.head.appendChild(style);
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <title>MicroERP</title>
   </head>
   <body>
     <div id="root"></div>

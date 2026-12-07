@@ -116,10 +116,6 @@ export function createCandidateSchema(t: TFunction) {
     .superRefine((data, ctx) => addEmailOrPhoneRule(data, ctx, t));
 }
 
-export function updateCandidateSchema(t: TFunction) {
-  return createCandidateSchema(t);
-}
-
 export type CreateCandidateFormData = z.infer<
   ReturnType<typeof createCandidateSchema>
 >;

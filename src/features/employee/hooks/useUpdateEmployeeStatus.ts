@@ -16,6 +16,9 @@ export function useUpdateEmployeeStatus() {
       void queryClient.invalidateQueries({
         queryKey: employeeKeys.lists(),
       });
+      void queryClient.invalidateQueries({
+        queryKey: employeeKeys.summary(),
+      });
     },
   });
 }

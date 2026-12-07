@@ -14,4 +14,6 @@ export const userKeys = {
   allPermissionGroups: () => [...userKeys.all, "allPermissionGroups"] as const,
   effectivePermissions: (userId: string) =>
     [...userKeys.all, "effectivePermissions", userId] as const,
+  effectivePermissionGroups: (userId: string) =>
+    [...userKeys.all, "effectivePermissionGroups", userId] as const,
 } as const;

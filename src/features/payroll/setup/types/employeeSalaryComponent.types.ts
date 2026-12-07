@@ -1,10 +1,9 @@
 export interface EmployeeSalaryComponentDto {
   id: number;
   employeeId: number;
+  employeeName: string;
   salaryComponentId: number;
-  salaryComponentCode: string;
-  salaryComponentName: string;
-  salaryComponentType: number;
+  componentName: string;
   effectiveFrom: string;
   effectiveTo: string | null;
   amount: number;

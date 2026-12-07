@@ -8,7 +8,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TablePagination,
   TableRow,
@@ -23,9 +22,13 @@ import { permissions } from "../../../app/authorization";
 import { useTranslation } from "../../../app/i18n";
 import {
   EmptyState,
+  FilterBar,
   LoadingSkeleton,
   PageError,
+  SearchField,
+  TableRegion,
 } from "../../../components";
+import { rowKeyboardProps } from "../../../components/tableRowKeyboard";
 import { RecruitmentPageAccess, RecruitmentStatusBadge } from "../components";
 import { OFFER_STATUS_OPTIONS } from "../constants/recruitmentConstants";
 import { useJobOffers } from "../hooks/useOffers";
@@ -72,30 +75,13 @@ export function OfferListPage() {
         { label: t("recruitment.offers.title") },
       ]}
     >
-      <Box
-        sx={{
-          p: 2.5,
-          borderBottom: 1,
-          borderColor: "divider",
-          display: "flex",
-          gap: 2,
-          alignItems: "center",
-          flexWrap: "wrap",
-        }}
-      >
-        <TextField
-          size="small"
+      <FilterBar sx={{ gap: 2, alignItems: "center" }}>
+        <SearchField
           placeholder={t("recruitment.common.searchPlaceholder")}
           value={searchText}
-          onChange={(event) => {
-            setSearchText(event.target.value);
+          onChange={(value) => {
+            setSearchText(value);
             setPage(0);
-          }}
-          sx={{
-            minWidth: { xs: "100%", sm: 280 },
-            "& .MuiOutlinedInput-root": {
-              backgroundColor: "background.default",
-            },
           }}
         />
         <FormControl size="small" sx={{ minWidth: 180 }}>
@@ -158,7 +144,7 @@ export function OfferListPage() {
             }}
           />
         )}
-      </Box>
+      </FilterBar>
 
       {isLoading && <LoadingSkeleton rows={5} columns={6} />}
 
@@ -177,7 +163,7 @@ export function OfferListPage() {
 
       {!isLoading && !isError && offers.length > 0 && (
         <>
-          <TableContainer sx={{ overflowX: "auto" }}>
+          <TableRegion label={t("recruitment.offers.title")}>
             <Table sx={{ minWidth: { xs: 700, sm: 1000 } }}>
               <TableHead>
                 <TableRow>
@@ -198,6 +184,7 @@ export function OfferListPage() {
                     key={offer.id}
                     hover
                     sx={{ cursor: "pointer" }}
+                    {...rowKeyboardProps(() => navigate(`/recruitment/offers/${offer.id}`))}
                     onClick={() => navigate(`/recruitment/offers/${offer.id}`)}
                   >
                     <TableCell>
@@ -252,7 +239,7 @@ export function OfferListPage() {
                 ))}
               </TableBody>
             </Table>
-          </TableContainer>
+          </TableRegion>
 
           <TablePagination
             component="div"

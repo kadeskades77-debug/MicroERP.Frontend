@@ -7,7 +7,6 @@ import type {
   JobApplicationListDto,
   RejectJobApplicationDto,
   ScreeningDto,
-  UpdateJobApplicationDto,
 } from "../types/application.types";
 import {
   normalizeApplicationStatus,
@@ -104,17 +103,6 @@ export async function createJobApplication(
       data: normalizeDto(response.data.data),
     };
   }
-  return response.data;
-}
-
-export async function updateJobApplication(
-  id: number,
-  dto: UpdateJobApplicationDto,
-): Promise<ApiResult<null>> {
-  const response = await apiClient.patch<ApiResult<null>>(
-    `/JobApplication/${id}`,
-    dto,
-  );
   return response.data;
 }
 

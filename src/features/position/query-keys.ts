@@ -7,6 +7,7 @@ export const positionKeys = {
     [...positionKeys.lists(), filters] as const,
   details: () => [...positionKeys.all, "detail"] as const,
   detail: (id: number) => [...positionKeys.details(), id] as const,
+  lookup: () => [...positionKeys.all, "lookup"] as const,
   employees: (positionId: number) =>
     [...positionKeys.all, "employees", positionId] as const,
   deleted: (filters?: PositionListFilters) =>

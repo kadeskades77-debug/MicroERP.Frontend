@@ -7,7 +7,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   TextField,
@@ -18,59 +17,43 @@ import {
   MenuItem,
   Pagination,
 } from "@mui/material";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { hasPermission, permissions } from "../../../app/authorization";
-import { useTranslation } from "../../../app/i18n";
+import { formatDateTime, useTranslation } from "../../../app/i18n";
 import { useAuthStore } from "../../auth/store/authStore";
 import {
+  AccessDenied,
   EmptyState,
+  FilterBar,
   LoadingSkeleton,
   PageError,
   PageHeader,
+  PageShell,
+  TableRegion,
 } from "../../../components";
-import { usePayrollAuditLogs } from "../hooks/usePayrollAuditLogs";
+import { rowKeyboardProps } from "../../../components/tableRowKeyboard";
+import {
+  PAYROLL_ENTITY_NAMES,
+  usePayrollAuditLogs,
+} from "../hooks/usePayrollAuditLogs";
+import {
+  PAYROLL_ACTIONS,
+  getActionColor,
+} from "../utils/payrollHistoryActions";
 import { AuditLogDetailDrawer } from "../../audit/components/AuditLogDetailDrawer";
 
-const PAYROLL_ACTIONS = [
-  "Generate Payroll",
-  "Approve Payroll",
-  "Approve Payroll Period",
-  "Pay Payroll",
-  "Pay Payroll Period",
-  "Close",
-  "Update",
-  "Delete",
-  "Create",
-];
-
-const PAYROLL_ENTITIES = [
-  "Payroll",
-  "PayrollPeriod",
-  "PayrollAdjustment",
-  "SalaryComponent",
-  "EmployeeSalaryComponent",
-];
-
-function getActionColor(action: string): "success" | "error" | "primary" | "warning" | "info" | "default" {
-  if (action.includes("Generate")) return "info";
-  if (action.includes("Approve")) return "success";
-  if (action.includes("Pay") && !action.includes("Payroll Period")) return "warning";
-  if (action === "Close") return "error";
-  if (action === "Create") return "success";
-  if (action === "Update") return "primary";
-  if (action === "Delete") return "error";
-  return "default";
-}
+const DEFAULT_ENTITY = "PayrollPeriod";
 
 export function PayrollProcessingHistoryPage() {
   const { t } = useTranslation();
   const theme = useTheme();
+  const tableTitleId = useId();
   const { currentUser } = useAuthStore();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
 
   const [actionFilter, setActionFilter] = useState("");
-  const [entityFilter, setEntityFilter] = useState("");
+  const [entityFilter, setEntityFilter] = useState(DEFAULT_ENTITY);
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [pageNumber, setPageNumber] = useState(1);
@@ -78,14 +61,12 @@ export function PayrollProcessingHistoryPage() {
 
   const filter = {
     action: actionFilter || undefined,
-    entityName: entityFilter || undefined,
+    entityName: entityFilter,
     fromDate: fromDate || undefined,
-    toDate: toDate || undefined,
+    toDate: toDate ? `${toDate}T23:59:59.999` : undefined,
     pageNumber,
     pageSize: 20,
   };
-
-  const { data, isLoading, isError, error } = usePayrollAuditLogs(filter);
 
   const canViewAudit = hasPermission(
     currentUser?.permissions,
@@ -99,6 +80,8 @@ export function PayrollProcessingHistoryPage() {
 
   const canView = canViewAudit && canViewPayroll;
 
+  const { data, isLoading, isError, error } = usePayrollAuditLogs(filter, canView);
+
   const pagedData = data?.data;
   const items = pagedData?.items ?? [];
   const totalPages = pagedData?.totalPages ?? 1;
@@ -109,17 +92,21 @@ export function PayrollProcessingHistoryPage() {
 
   function handleClearFilters() {
     setActionFilter("");
-    setEntityFilter("");
+    setEntityFilter(DEFAULT_ENTITY);
     setFromDate("");
     setToDate("");
     setPageNumber(1);
   }
 
-  const hasActiveFilters = actionFilter || entityFilter || fromDate || toDate;
+  const hasActiveFilters =
+    actionFilter ||
+    entityFilter !== DEFAULT_ENTITY ||
+    fromDate ||
+    toDate;
 
   if (!canView) {
     return (
-      <Box sx={{ maxWidth: 1400 }}>
+      <PageShell>
         <PageHeader
           title={t("payrollHistory.title")}
           subtitle={t("payrollHistory.subtitle")}
@@ -133,22 +120,16 @@ export function PayrollProcessingHistoryPage() {
           elevation={0}
           sx={{ border: 1, borderColor: "divider", borderRadius: 3 }}
         >
-          <Box sx={{ py: 8, textAlign: "center" }}>
-            <Typography variant="h6" sx={{ color: "text.secondary", mb: 1 }}>
-              {t("common.accessDenied")}
-            </Typography>
-            <Typography variant="body2" sx={{ color: "text.secondary" }}>
-              {t("common.noPermission")}
-            </Typography>
-          </Box>
+          <AccessDenied />
         </Card>
-      </Box>
+      </PageShell>
     );
   }
 
   return (
-    <Box sx={{ maxWidth: 1400 }}>
+    <PageShell>
       <PageHeader
+        titleId={tableTitleId}
         title={t("payrollHistory.title")}
         subtitle={t("payrollHistory.subtitle")}
         breadcrumbs={[
@@ -166,17 +147,7 @@ export function PayrollProcessingHistoryPage() {
           borderRadius: 3,
         }}
       >
-        <Box
-          sx={{
-            display: "flex",
-            gap: 1.5,
-            p: 2.5,
-            borderBottom: 1,
-            borderColor: "divider",
-            flexWrap: "wrap",
-            alignItems: "flex-end",
-          }}
-        >
+        <FilterBar sx={{ alignItems: "flex-end" }} label={t("payrollHistory.title")}>
           <TextField
             select
             size="small"
@@ -207,8 +178,7 @@ export function PayrollProcessingHistoryPage() {
             }}
             sx={{ minWidth: { xs: "100%", sm: 200 } }}
           >
-            <MenuItem value="">{t("common.all")}</MenuItem>
-            {PAYROLL_ENTITIES.map((e) => (
+            {PAYROLL_ENTITY_NAMES.map((e) => (
               <MenuItem key={e} value={e}>
                 {e}
               </MenuItem>
@@ -246,12 +216,12 @@ export function PayrollProcessingHistoryPage() {
               variant="outlined"
               size="small"
               onClick={handleClearFilters}
-              sx={{ borderColor: "divider", color: "text.secondary" }}
+              sx={{ color: "text.secondary" }}
             >
               {t("payrollHistory.clearFilters")}
             </Button>
           )}
-        </Box>
+        </FilterBar>
 
         {isLoading && <LoadingSkeleton rows={10} columns={6} />}
 
@@ -270,7 +240,7 @@ export function PayrollProcessingHistoryPage() {
 
         {!isLoading && !isError && items.length > 0 && (
           <>
-            <TableContainer sx={{ overflowX: "auto" }}>
+            <TableRegion labelId={tableTitleId}>
               <Table
                 size={isMobile ? "small" : "medium"}
                 sx={{ minWidth: { xs: 600, sm: 800 } }}
@@ -309,10 +279,11 @@ export function PayrollProcessingHistoryPage() {
                       hover
                       sx={{ cursor: "pointer" }}
                       onClick={() => setSelectedId(log.id)}
+                      {...rowKeyboardProps(() => setSelectedId(log.id))}
                     >
                       <TableCell>
                         <Typography variant="body2" sx={{ whiteSpace: "nowrap" }}>
-                          {new Date(log.createdOn).toLocaleString()}
+                          {formatDateTime(log.createdOn)}
                         </Typography>
                       </TableCell>
 
@@ -365,7 +336,7 @@ export function PayrollProcessingHistoryPage() {
                   ))}
                 </TableBody>
               </Table>
-            </TableContainer>
+            </TableRegion>
 
             {totalPages > 1 && (
               <Box
@@ -403,6 +374,6 @@ export function PayrollProcessingHistoryPage() {
         auditLogId={selectedId}
         onClose={() => setSelectedId(null)}
       />
-    </Box>
+    </PageShell>
   );
 }

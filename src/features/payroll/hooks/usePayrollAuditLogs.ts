@@ -10,17 +10,26 @@ const PAYROLL_ENTITY_NAMES = [
   "PayrollAdjustment",
   "SalaryComponent",
   "EmployeeSalaryComponent",
+  "EmployeeLoan",
 ];
 
-export function usePayrollAuditLogs(filter: Omit<AuditLogFilterDto, "entityName"> & { entityName?: string }) {
+export function usePayrollAuditLogs(filter: Omit<AuditLogFilterDto, "entityName"> & { entityName?: string }, enabled = true) {
   const queryFilter: AuditLogFilterDto = {
     ...filter,
     entityName: filter.entityName || undefined,
   };
 
   return useQuery({
-    queryKey: payrollKeys.auditHistory({ pageNumber: filter.pageNumber, pageSize: filter.pageSize }),
+    queryKey: payrollKeys.auditHistory({
+      pageNumber: filter.pageNumber,
+      pageSize: filter.pageSize,
+      action: filter.action,
+      entityName: filter.entityName,
+      fromDate: filter.fromDate,
+      toDate: filter.toDate,
+    }),
     queryFn: () => getAuditLogs(queryFilter),
+    enabled,
   });
 }
 

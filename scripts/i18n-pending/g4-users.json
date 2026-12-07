@@ -1,0 +1,412 @@
+{
+  "group": "g4-users",
+  "keys": {
+    "users.subtitle": {
+      "en": "Manage users, their roles and permission groups.",
+      "ar": "إدارة المستخدمين وأدوارهم ومجموعات صلاحياتهم."
+    },
+    "users.searchPlaceholder": {
+      "en": "Search users...",
+      "ar": "بحث في المستخدمين..."
+    },
+    "users.noUsers": {
+      "en": "No users found",
+      "ar": "لا يوجد مستخدمون"
+    },
+    "users.noUsersDescription": {
+      "en": "Create a user to get started.",
+      "ar": "أنشئ مستخدمًا للبدء."
+    },
+    "users.loadError": {
+      "en": "Failed to load users.",
+      "ar": "فشل تحميل المستخدمين."
+    },
+    "users.createUser": {
+      "en": "Create User",
+      "ar": "إنشاء مستخدم"
+    },
+    "users.createUserSubtitle": {
+      "en": "Add a new user to the system.",
+      "ar": "أضف مستخدمًا جديدًا إلى النظام."
+    },
+    "users.createSuccess": {
+      "en": "User created successfully.",
+      "ar": "تم إنشاء المستخدم بنجاح."
+    },
+    "users.createError": {
+      "en": "Failed to create the user.",
+      "ar": "فشل إنشاء المستخدم."
+    },
+    "users.createdPasswordNotice": {
+      "en": "Save the generated password below. It is shown only once.",
+      "ar": "احفظ كلمة المرور المولّدة أدناه. تُعرض مرة واحدة فقط."
+    },
+    "users.userInformation": {
+      "en": "User Information",
+      "ar": "بيانات المستخدم"
+    },
+    "users.editUser": {
+      "en": "Edit User",
+      "ar": "تعديل المستخدم"
+    },
+    "users.editUserSubtitle": {
+      "en": "Update the user's details.",
+      "ar": "تحديث بيانات المستخدم."
+    },
+    "users.updateSuccess": {
+      "en": "User updated successfully.",
+      "ar": "تم تحديث المستخدم بنجاح."
+    },
+    "users.updateError": {
+      "en": "Failed to update the user.",
+      "ar": "فشل تحديث المستخدم."
+    },
+    "users.locked": {
+      "en": "Locked",
+      "ar": "مقفل"
+    },
+    "users.roles": {
+      "en": "Roles",
+      "ar": "الأدوار"
+    },
+    "users.noRoles": {
+      "en": "No roles assigned.",
+      "ar": "لا توجد أدوار معيّنة."
+    },
+    "users.manageRoles": {
+      "en": "Manage Roles",
+      "ar": "إدارة الأدوار"
+    },
+    "users.permissionGroups": {
+      "en": "Permission Groups",
+      "ar": "مجموعات الصلاحيات"
+    },
+    "users.noGroups": {
+      "en": "No permission groups assigned.",
+      "ar": "لا توجد مجموعات صلاحيات معيّنة."
+    },
+    "users.manageGroups": {
+      "en": "Manage Groups",
+      "ar": "إدارة المجموعات"
+    },
+    "users.managePermissionGroups": {
+      "en": "Manage Permission Groups",
+      "ar": "إدارة مجموعات الصلاحيات"
+    },
+    "users.currentRoles": {
+      "en": "Current Roles",
+      "ar": "الأدوار الحالية"
+    },
+    "users.availableRoles": {
+      "en": "Available Roles",
+      "ar": "الأدوار المتاحة"
+    },
+    "users.assignRoles": {
+      "en": "Assign Roles",
+      "ar": "تعيين الأدوار"
+    },
+    "users.roleAssignSuccess": {
+      "en": "Roles assigned successfully.",
+      "ar": "تم تعيين الأدوار بنجاح."
+    },
+    "users.roleAssignError": {
+      "en": "Failed to assign roles.",
+      "ar": "فشل تعيين الأدوار."
+    },
+    "users.roleRemoveSuccess": {
+      "en": "Role removed successfully.",
+      "ar": "تمت إزالة الدور بنجاح."
+    },
+    "users.roleRemoveError": {
+      "en": "Failed to remove the role.",
+      "ar": "فشل إزالة الدور."
+    },
+    "users.currentGroups": {
+      "en": "Current Groups",
+      "ar": "المجموعات الحالية"
+    },
+    "users.availableGroups": {
+      "en": "Available Groups",
+      "ar": "المجموعات المتاحة"
+    },
+    "users.assignGroups": {
+      "en": "Assign Groups",
+      "ar": "تعيين المجموعات"
+    },
+    "users.groupAssignSuccess": {
+      "en": "Permission groups assigned successfully.",
+      "ar": "تم تعيين مجموعات الصلاحيات بنجاح."
+    },
+    "users.groupAssignError": {
+      "en": "Failed to assign permission groups.",
+      "ar": "فشل تعيين مجموعات الصلاحيات."
+    },
+    "users.groupRemoveSuccess": {
+      "en": "Permission group removed successfully.",
+      "ar": "تمت إزالة مجموعة الصلاحيات بنجاح."
+    },
+    "users.groupRemoveError": {
+      "en": "Failed to remove the permission group.",
+      "ar": "فشل إزالة مجموعة الصلاحيات."
+    },
+    "users.activateUser": {
+      "en": "Activate",
+      "ar": "تفعيل"
+    },
+    "users.activateTitle": {
+      "en": "Activate User",
+      "ar": "تفعيل المستخدم"
+    },
+    "users.activateMessage": {
+      "en": "Are you sure you want to activate this user?",
+      "ar": "هل أنت متأكد من تفعيل هذا المستخدم؟"
+    },
+    "users.activateSuccess": {
+      "en": "User activated successfully.",
+      "ar": "تم تفعيل المستخدم بنجاح."
+    },
+    "users.activateError": {
+      "en": "Failed to activate the user.",
+      "ar": "فشل تفعيل المستخدم."
+    },
+    "users.deactivateUser": {
+      "en": "Deactivate",
+      "ar": "تعطيل"
+    },
+    "users.deactivateTitle": {
+      "en": "Deactivate User",
+      "ar": "تعطيل المستخدم"
+    },
+    "users.deactivateMessage": {
+      "en": "Are you sure you want to deactivate this user?",
+      "ar": "هل أنت متأكد من تعطيل هذا المستخدم؟"
+    },
+    "users.deactivateSuccess": {
+      "en": "User deactivated successfully.",
+      "ar": "تم تعطيل المستخدم بنجاح."
+    },
+    "users.deactivateError": {
+      "en": "Failed to deactivate the user.",
+      "ar": "فشل تعطيل المستخدم."
+    },
+    "users.lockUser": {
+      "en": "Lock",
+      "ar": "قفل"
+    },
+    "users.lockTitle": {
+      "en": "Lock User",
+      "ar": "قفل المستخدم"
+    },
+    "users.lockMessage": {
+      "en": "Are you sure you want to lock this user? They will not be able to sign in until unlocked.",
+      "ar": "هل أنت متأكد من قفل هذا المستخدم؟ لن يتمكن من تسجيل الدخول حتى يتم فك القفل."
+    },
+    "users.lockSuccess": {
+      "en": "User locked successfully.",
+      "ar": "تم قفل المستخدم بنجاح."
+    },
+    "users.lockError": {
+      "en": "Failed to lock the user.",
+      "ar": "فشل قفل المستخدم."
+    },
+    "users.unlockUser": {
+      "en": "Unlock",
+      "ar": "فك القفل"
+    },
+    "users.unlockTitle": {
+      "en": "Unlock User",
+      "ar": "فك قفل المستخدم"
+    },
+    "users.unlockMessage": {
+      "en": "Are you sure you want to unlock this user? They will be able to sign in again.",
+      "ar": "هل أنت متأكد من فك قفل هذا المستخدم؟ سيتمكّن من تسجيل الدخول مرة أخرى."
+    },
+    "users.unlockSuccess": {
+      "en": "User unlocked successfully.",
+      "ar": "تم فك قفل المستخدم بنجاح."
+    },
+    "users.unlockError": {
+      "en": "Failed to unlock the user.",
+      "ar": "فشل فك قفل المستخدم."
+    },
+    "users.resetPassword": {
+      "en": "Reset Password",
+      "ar": "إعادة تعيين كلمة المرور"
+    },
+    "users.resetPasswordTitle": {
+      "en": "Reset Password",
+      "ar": "إعادة تعيين كلمة المرور"
+    },
+    "users.resetPasswordMessage": {
+      "en": "A new password will be generated for this user. The current password will no longer work.",
+      "ar": "سيتم توليد كلمة مرور جديدة لهذا المستخدم. لن تعمل كلمة المرور الحالية بعد الآن."
+    },
+    "users.resetPasswordSuccess": {
+      "en": "Password reset successfully.",
+      "ar": "تمت إعادة تعيين كلمة المرور بنجاح."
+    },
+    "users.resetPasswordError": {
+      "en": "Failed to reset the password.",
+      "ar": "فشل إعادة تعيين كلمة المرور."
+    },
+    "users.newPasswordMessage": {
+      "en": "Copy the new password and share it with the user securely.",
+      "ar": "انسخ كلمة المرور الجديدة وسلّمها للمستخدم بأمان."
+    },
+    "users.copyPassword": {
+      "en": "Copy password",
+      "ar": "نسخ كلمة المرور"
+    },
+    "users.passwordCopied": {
+      "en": "Password copied to clipboard.",
+      "ar": "تم نسخ كلمة المرور إلى الحافظة."
+    },
+    "users.effectiveAccess": {
+      "en": "Effective Access",
+      "ar": "الصلاحيات الفعلية"
+    },
+    "users.effectiveAccessDescription": {
+      "en": "All permissions this user has through their roles and permission groups.",
+      "ar": "جميع الصلاحيات التي يملكها هذا المستخدم عبر أدواره ومجموعات صلاحياته."
+    },
+    "users.effectivePermissionsCount": {
+      "en": "Effective permissions: {count}",
+      "ar": "الصلاحيات الفعلية: {count}"
+    },
+    "users.effectivePermissionKey": {
+      "en": "Key",
+      "ar": "المفتاح"
+    },
+    "users.effectivePermissionName": {
+      "en": "Name",
+      "ar": "الاسم"
+    },
+    "users.effectivePermissionDescription": {
+      "en": "Description",
+      "ar": "الوصف"
+    },
+    "users.noEffectivePermissions": {
+      "en": "No effective permissions",
+      "ar": "لا توجد صلاحيات فعلية"
+    },
+    "users.noEffectivePermissionsDescription": {
+      "en": "This user does not have any permissions through roles or permission groups.",
+      "ar": "لا يملك هذا المستخدم أي صلاحيات عبر الأدوار أو مجموعات الصلاحيات."
+    },
+    "users.effectivePermissionsError": {
+      "en": "Failed to load effective permissions.",
+      "ar": "فشل تحميل الصلاحيات الفعلية."
+    }
+  },
+  "reuse": [
+    {
+      "usedKey": "users.title",
+      "existingKey": "navigation.users",
+      "files": [
+        "src/features/access-management/users/pages/UserListPage.tsx",
+        "src/features/access-management/users/pages/CreateUserPage.tsx",
+        "src/features/access-management/users/pages/UpdateUserPage.tsx",
+        "src/features/access-management/users/pages/UserDetailPage.tsx"
+      ],
+      "action": "needs-coordinator"
+    },
+    {
+      "usedKey": "users.user",
+      "existingKey": "dashboard.activity.user",
+      "files": [
+        "src/features/access-management/users/pages/UserListPage.tsx"
+      ],
+      "action": "needs-coordinator"
+    },
+    {
+      "usedKey": "users.email",
+      "existingKey": "employee.email",
+      "files": [
+        "src/features/access-management/users/pages/UserListPage.tsx",
+        "src/features/access-management/users/pages/CreateUserPage.tsx",
+        "src/features/access-management/users/pages/UpdateUserPage.tsx",
+        "src/features/access-management/users/pages/UserDetailPage.tsx"
+      ],
+      "action": "needs-coordinator"
+    },
+    {
+      "usedKey": "users.employee",
+      "existingKey": "attendance.employee",
+      "files": [
+        "src/features/access-management/users/pages/UserListPage.tsx",
+        "src/features/access-management/users/pages/UserDetailPage.tsx"
+      ],
+      "action": "needs-coordinator"
+    },
+    {
+      "usedKey": "users.fullName",
+      "existingKey": "employee.fullName",
+      "files": [
+        "src/features/access-management/users/pages/CreateUserPage.tsx",
+        "src/features/access-management/users/pages/UpdateUserPage.tsx"
+      ],
+      "action": "needs-coordinator"
+    },
+    {
+      "usedKey": "users.password",
+      "existingKey": "login.password",
+      "files": [
+        "src/features/access-management/users/pages/CreateUserPage.tsx"
+      ],
+      "action": "needs-coordinator"
+    },
+    {
+      "usedKey": "users.newPassword",
+      "existingKey": "myProfile.newPassword",
+      "files": [
+        "src/features/access-management/users/pages/UserDetailPage.tsx"
+      ],
+      "action": "needs-coordinator"
+    },
+    {
+      "usedKey": "users.userName",
+      "existingKey": "employee.userName",
+      "files": [
+        "src/features/access-management/users/pages/UserDetailPage.tsx"
+      ],
+      "action": "needs-coordinator"
+    },
+    {
+      "usedKey": "users.status",
+      "existingKey": "department.status",
+      "files": [
+        "src/features/access-management/users/pages/UserListPage.tsx",
+        "src/features/access-management/users/pages/UserDetailPage.tsx"
+      ],
+      "action": "needs-coordinator"
+    },
+    {
+      "usedKey": "users.all",
+      "existingKey": "common.all",
+      "files": [
+        "src/features/access-management/users/pages/UserListPage.tsx"
+      ],
+      "action": "needs-coordinator"
+    },
+    {
+      "usedKey": "users.active",
+      "existingKey": "department.active",
+      "files": [
+        "src/features/access-management/users/pages/UserListPage.tsx",
+        "src/features/access-management/users/pages/UserDetailPage.tsx"
+      ],
+      "action": "needs-coordinator"
+    },
+    {
+      "usedKey": "users.inactive",
+      "existingKey": "department.inactive",
+      "files": [
+        "src/features/access-management/users/pages/UserListPage.tsx",
+        "src/features/access-management/users/pages/UserDetailPage.tsx"
+      ],
+      "action": "needs-coordinator"
+    }
+  ],
+  "componentFixes": [],
+  "notes": "86 missing users.* keys audited; 74 authored above, 12 proposed for reuse of exact-match existing keys (navigation.users, employee.email/fullName/userName, attendance.employee, department.status/active/inactive, common.all, login.password, myProfile.newPassword, dashboard.activity.user). users.roles and users.permissionGroups are authored (not reused) because roles.*/permissionGroups.* namespaces are owned by another agent. If the coordinator prefers self-contained users.* keys over reuse, fallback translations: users.title=Users/المستخدمون; users.user=User/المستخدم; users.email=Email/البريد الإلكتروني; users.employee=Employee/الموظف; users.fullName=Full Name/الاسم الكامل; users.password=Password/كلمة المرور; users.newPassword=New Password/كلمة المرور الجديدة; users.userName=Username/اسم المستخدم; users.status=Status/الحالة; users.all=All/الكل; users.active=Active/نشط; users.inactive=Inactive/غير نشط. Only interpolation placeholder: {count} in users.effectivePermissionsCount (passed as String at UserDetailPage.tsx:93). Terminology notes: deactivate rendered as تعطيل (per brief) though evaluationTemplate uses إلغاء التفعيل — coordinator may standardize; lock/unlock uses قفل/فك القفل (no prior precedent in file). Cross-namespace borrowing observed but NOT broken: UserDetailPage.tsx:345,352 use t(\"employee.back\")/t(\"employee.edit\"); UserListPage.tsx:190,284,288 use t(\"employee.actions\")/t(\"employee.view\") — these keys exist so no raw keys render; migrating them to users.*/common.* is optional follow-up, not required."
+}

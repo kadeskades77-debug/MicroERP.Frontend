@@ -14,16 +14,20 @@ import {
   Select,
   Tooltip,
   Typography,
+  useTheme,
 } from "@mui/material";
+import { alpha, lighten } from "@mui/material/styles";
 import { useNavigate } from "react-router-dom";
 
 import { hasPermission, permissions } from "../../../app/authorization";
 import { useTranslation } from "../../../app/i18n";
+import { semantic } from "../../../app/theme/tokens";
 import {
   EmptyState,
   PageError,
   PageHeader,
   PageLoading,
+  PageShell,
 } from "../../../components";
 import { useAuthStore } from "../../auth/store/authStore";
 import { useHolidays } from "../hooks/useHolidays";
@@ -48,18 +52,30 @@ const HOLIDAY_TYPE_COLORS: Record<number, "primary" | "secondary" | "success" | 
   [HolidayType.Public]: "success",
 };
 
-const MONTH_NAMES_EN = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
+const MONTH_KEYS = [
+  "holiday.months.january",
+  "holiday.months.february",
+  "holiday.months.march",
+  "holiday.months.april",
+  "holiday.months.may",
+  "holiday.months.june",
+  "holiday.months.july",
+  "holiday.months.august",
+  "holiday.months.september",
+  "holiday.months.october",
+  "holiday.months.november",
+  "holiday.months.december",
 ];
 
-const MONTH_NAMES_AR = [
-  "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
-  "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر",
+const WEEKDAY_KEYS = [
+  "holiday.weekdays.sun",
+  "holiday.weekdays.mon",
+  "holiday.weekdays.tue",
+  "holiday.weekdays.wed",
+  "holiday.weekdays.thu",
+  "holiday.weekdays.fri",
+  "holiday.weekdays.sat",
 ];
-
-const WEEKDAY_NAMES_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const WEEKDAY_NAMES_AR = ["أحد", "إثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
 
 function formatDateKey(date: Date): string {
   const y = date.getFullYear();
@@ -90,9 +106,12 @@ function getHolidayTypeColor(type: HolidayType): "primary" | "secondary" | "succ
 }
 
 export function HolidayCalendarPage() {
-  const { t, language } = useTranslation();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { currentUser } = useAuthStore();
+  const theme = useTheme();
+  const isDark = theme.palette.mode === "dark";
+  const isRtl = theme.direction === "rtl";
 
   const canCreate = hasPermission(
     currentUser?.permissions,
@@ -116,10 +135,13 @@ export function HolidayCalendarPage() {
 
   const { data, isLoading, isError, error } = useHolidays(filter, 1, 100);
 
-  const holidays = data?.data?.items ?? [];
+  const holidays = useMemo(
+    () => data?.data?.items ?? [],
+    [data],
+  );
 
-  const monthNames = language === "ar" ? MONTH_NAMES_AR : MONTH_NAMES_EN;
-  const weekdayNames = language === "ar" ? WEEKDAY_NAMES_AR : WEEKDAY_NAMES_EN;
+  const monthNames = MONTH_KEYS.map((key) => t(key));
+  const weekdayNames = WEEKDAY_KEYS.map((key) => t(key));
 
   const daysInMonth = getDaysInMonth(currentYear, currentMonth);
   const firstDay = getFirstDayOfMonth(currentYear, currentMonth);
@@ -210,7 +232,7 @@ export function HolidayCalendarPage() {
   const currentYearOptions = Array.from({ length: 5 }, (_, i) => now.getFullYear() - 2 + i);
 
   return (
-    <Box sx={{ maxWidth: 1400 }}>
+    <PageShell width="list">
       <PageHeader
         title={t("holiday.calendarTitle")}
         subtitle={t("holiday.calendarSubtitle")}
@@ -224,7 +246,7 @@ export function HolidayCalendarPage() {
             <Button
               variant="outlined"
               onClick={() => void navigate("/holidays")}
-              sx={{ borderColor: "divider", color: "text.secondary" }}
+              sx={{ color: "text.secondary" }}
             >
               {t("holiday.listView")}
             </Button>
@@ -260,17 +282,17 @@ export function HolidayCalendarPage() {
             alignItems: "center",
           }}
         >
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1, mr: 2 }}>
-            <IconButton size="small" onClick={goToPrevMonth} aria-label="Previous month">
-              <ChevronLeft />
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1, me: 2 }}>
+            <IconButton size="small" onClick={goToPrevMonth} aria-label={t("holiday.previousMonth")}>
+              {isRtl ? <ChevronRight /> : <ChevronLeft />}
             </IconButton>
             <Typography variant="h6" sx={{ fontWeight: 600, minWidth: 180, textAlign: "center" }}>
               {monthNames[currentMonth]} {currentYear}
             </Typography>
-            <IconButton size="small" onClick={goToNextMonth} aria-label="Next month">
-              <ChevronRight />
+            <IconButton size="small" onClick={goToNextMonth} aria-label={t("holiday.nextMonth")}>
+              {isRtl ? <ChevronLeft /> : <ChevronRight />}
             </IconButton>
-            <Button size="small" variant="text" onClick={goToToday} sx={{ ml: 1 }}>
+            <Button size="small" variant="text" onClick={goToToday} sx={{ ms: 1 }}>
               {t("holiday.today")}
             </Button>
           </Box>
@@ -411,7 +433,9 @@ export function HolidayCalendarPage() {
                           width: 24,
                           height: 24,
                           borderRadius: "50%",
-                          backgroundColor: "primary.main",
+                          // 6C-B: raw brand primary so the white day number
+                          // keeps 6.29:1 — on the lifted main it is 2.54:1.
+                          backgroundColor: semantic.brand.primary,
                           color: "primary.contrastText",
                         }),
                       }}
@@ -440,8 +464,18 @@ export function HolidayCalendarPage() {
                               sx={{
                                 height: 4,
                                 borderRadius: 2,
-                                backgroundColor: `${getHolidayTypeColor(holiday.type)}.light`,
-                                opacity: 0.6,
+                                backgroundColor: isDark
+                                  ? alpha(
+                                      lighten(
+                                        theme.palette[getHolidayTypeColor(holiday.type)].main,
+                                        0.4,
+                                      ),
+                                      0.85,
+                                    )
+                                  : alpha(
+                                      theme.palette[getHolidayTypeColor(holiday.type)].main,
+                                      0.75,
+                                    ),
                               }}
                             />
                           );
@@ -534,6 +568,6 @@ export function HolidayCalendarPage() {
           </Box>
         )}
       </Card>
-    </Box>
+    </PageShell>
   );
 }

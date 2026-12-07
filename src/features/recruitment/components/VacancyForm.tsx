@@ -1,6 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
-  Alert,
   Box,
   Button,
   CircularProgress,
@@ -18,7 +17,7 @@ import { useNavigate } from "react-router-dom";
 
 import { useTranslation } from "../../../app/i18n";
 import { useSnackbar } from "../../../app/providers/SnackbarContext";
-import { SectionCard } from "../../../components";
+import { FormError, SectionCard } from "../../../components";
 import { useDepartmentLookup } from "../../employee/hooks/useDepartmentLookup";
 import { useEmployeeLookup } from "../../employee/hooks/useEmployeeLookup";
 import { usePositionLookup } from "../../employee/hooks/usePositionLookup";
@@ -140,11 +139,7 @@ export function VacancyForm({ vacancy }: VacancyFormProps) {
       onSubmit={handleSubmit(onSubmit, focusFirstFormError)}
       noValidate
     >
-      {serverError && (
-        <Alert severity="error" sx={{ mb: 3, borderRadius: 2 }}>
-          {serverError}
-        </Alert>
-      )}
+      {serverError && <FormError message={serverError} />}
 
       <SectionCard
         title={t("recruitment.vacancies.sectionBasic")}
@@ -508,7 +503,7 @@ export function VacancyForm({ vacancy }: VacancyFormProps) {
           variant="outlined"
           onClick={() => navigate("/recruitment/vacancies")}
           disabled={isSubmitting}
-          sx={{ borderColor: "divider", color: "text.secondary" }}
+          sx={{ color: "text.secondary" }}
         >
           {t("common.cancel")}
         </Button>

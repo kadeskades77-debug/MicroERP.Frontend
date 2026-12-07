@@ -40,6 +40,10 @@ export interface UpdateUserDto {
   email: string;
 }
 
+export interface ChangeUserNameDto {
+  userName: string;
+}
+
 export interface UserListFilters {
   search?: string;
   isActive?: boolean;
@@ -68,18 +72,30 @@ export interface UpdateUserRolesDto {
   roleIds: string[];
 }
 
-export interface PermissionGroupDto {
-  id: number;
-  name: string;
-  key: string;
-  description: string | null;
-  isSystem: boolean;
-}
+// Canonical PermissionGroup shape is owned by the permission-groups feature
+// (the domain owner) and shared across features, mirroring the existing
+// permissions -> permission-groups type import. Re-exported under the legacy
+// local name so existing users-feature consumers keep compiling.
+export type {
+  PermissionGroupListDto as PermissionGroupDto,
+} from "../../permission-groups/types/permissionGroup.types";
 
 export interface EffectivePermissionDto {
   key: string;
   name: string;
   description: string | null;
+}
+
+export type EffectivePermissionGroupSource =
+  | "Direct"
+  | "RoleDerived"
+  | "Both";
+
+export interface EffectivePermissionGroupDto {
+  permissionGroupId: number;
+  key: string;
+  name: string;
+  source: EffectivePermissionGroupSource;
 }
 
 export interface ResetPasswordResultDto {

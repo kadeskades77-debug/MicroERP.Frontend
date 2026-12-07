@@ -1,6 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
-  Alert,
   Box,
   Button,
   Checkbox,
@@ -15,13 +14,19 @@ import {
   Typography,
 } from "@mui/material";
 import { useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
 
 import { hasPermission, permissions } from "../../../../app/authorization";
 import { useTranslation } from "../../../../app/i18n";
 import { useSnackbar } from "../../../../app/providers/SnackbarContext";
-import { PageHeader, SectionCard } from "../../../../components";
+import {
+  AccessDenied,
+  FormError,
+  PageHeader,
+  PageShell,
+  SectionCard,
+} from "../../../../components";
 import { useAuthStore } from "../../../auth/store/authStore";
 import { createSalaryComponent } from "../api/salaryComponentApi";
 import {
@@ -48,7 +53,7 @@ export function CreateSalaryComponentPage() {
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     setValue,
     formState: { errors },
   } = useForm<CreateSalaryComponentFormData>({
@@ -65,8 +70,11 @@ export function CreateSalaryComponentPage() {
     },
   });
 
-  const watchType = watch("type");
-  const watchCalculationType = watch("calculationType");
+  const watchType = useWatch({ control, name: "type" });
+  const watchCalculationType = useWatch({
+    control,
+    name: "calculationType",
+  });
 
   async function onSubmit(data: CreateSalaryComponentFormData) {
     setServerError("");
@@ -89,7 +97,7 @@ export function CreateSalaryComponentPage() {
 
   if (!canCreate) {
     return (
-      <Box sx={{ maxWidth: 900 }}>
+      <PageShell width="form">
         <PageHeader
           title={t("salaryComponent.createTitle")}
           subtitle={t("salaryComponent.createSubtitle")}
@@ -100,27 +108,19 @@ export function CreateSalaryComponentPage() {
           ]}
         />
         <SectionCard>
-          <Box sx={{ py: 6, textAlign: "center" }}>
-            <Typography variant="h6" sx={{ color: "text.secondary", mb: 1 }}>
-              {t("common.accessDenied")}
-            </Typography>
-            <Typography variant="body2" sx={{ color: "text.secondary", mb: 3 }}>
-              {t("salaryComponent.noPermissionToCreate")}
-            </Typography>
-            <Button
+          <AccessDenied action={<Button
               variant="contained"
               onClick={() => navigate("/payroll/salary-components")}
             >
               {t("common.back")}
-            </Button>
-          </Box>
+            </Button>} />
         </SectionCard>
-      </Box>
+      </PageShell>
     );
   }
 
   return (
-    <Box sx={{ maxWidth: 900 }}>
+    <PageShell width="form">
       <PageHeader
         title={t("salaryComponent.createTitle")}
         subtitle={t("salaryComponent.createSubtitle")}
@@ -134,7 +134,7 @@ export function CreateSalaryComponentPage() {
             variant="outlined"
             onClick={() => navigate("/payroll/salary-components")}
             disabled={isSubmitting}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
+            sx={{ color: "text.secondary" }}
           >
             {t("common.cancel")}
           </Button>
@@ -142,11 +142,7 @@ export function CreateSalaryComponentPage() {
       />
 
       <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate>
-        {serverError && (
-          <Alert severity="error" sx={{ mb: 3, borderRadius: 2 }}>
-            {serverError}
-          </Alert>
-        )}
+        {serverError && <FormError message={serverError} />}
 
         <SectionCard
           title={t("salaryComponent.componentInformation")}
@@ -169,7 +165,7 @@ export function CreateSalaryComponentPage() {
                 <Select
                   value={watchType}
                   label={t("salaryComponent.type")}
-                  onChange={(e) => setValue("type", e.target.value as number)}
+                  onChange={(e) => setValue("type", e.target.value)}
                   disabled={isSubmitting}
                 >
                   <MenuItem value={SalaryComponentType.Basic}>
@@ -183,7 +179,7 @@ export function CreateSalaryComponentPage() {
                   </MenuItem>
                 </Select>
                 {errors.type && (
-                  <Typography variant="caption" color="error" sx={{ mt: 0.5, ml: 1.5 }}>
+                  <Typography variant="caption" color="error" sx={{ mt: 0.5, ms: 1.5 }}>
                     {errors.type.message}
                   </Typography>
                 )}
@@ -216,7 +212,7 @@ export function CreateSalaryComponentPage() {
                   value={watchCalculationType}
                   label={t("salaryComponent.calculationType")}
                   onChange={(e) =>
-                    setValue("calculationType", e.target.value as number)
+                    setValue("calculationType", e.target.value)
                   }
                   disabled={isSubmitting}
                 >
@@ -228,7 +224,7 @@ export function CreateSalaryComponentPage() {
                   </MenuItem>
                 </Select>
                 {errors.calculationType && (
-                  <Typography variant="caption" color="error" sx={{ mt: 0.5, ml: 1.5 }}>
+                  <Typography variant="caption" color="error" sx={{ mt: 0.5, ms: 1.5 }}>
                     {errors.calculationType.message}
                   </Typography>
                 )}
@@ -282,7 +278,7 @@ export function CreateSalaryComponentPage() {
             variant="outlined"
             onClick={() => navigate("/payroll/salary-components")}
             disabled={isSubmitting}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
+            sx={{ color: "text.secondary" }}
           >
             {t("common.cancel")}
           </Button>
@@ -300,6 +296,6 @@ export function CreateSalaryComponentPage() {
           </Button>
         </Box>
       </Box>
-    </Box>
+    </PageShell>
   );
 }

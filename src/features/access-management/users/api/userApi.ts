@@ -2,9 +2,11 @@ import { apiClient } from "../../../../services/api/apiClient";
 import type { ApiResult } from "../../../../services/api/types";
 import type {
   AssignUserRolesDto,
+  ChangeUserNameDto,
   CreateUserDto,
   CreateUserResultDto,
   EffectivePermissionDto,
+  EffectivePermissionGroupDto,
   PagedResult,
   PermissionGroupDto,
   ResetPasswordResultDto,
@@ -58,6 +60,17 @@ export async function updateUser(
 ): Promise<ApiResult<null>> {
   const response = await apiClient.put<ApiResult<null>>(
     `/Auth/users/${userId}`,
+    request,
+  );
+  return response.data;
+}
+
+export async function changeUserName(
+  userId: string,
+  request: ChangeUserNameDto,
+): Promise<ApiResult<null>> {
+  const response = await apiClient.put<ApiResult<null>>(
+    `/Auth/users/${userId}/username`,
     request,
   );
   return response.data;
@@ -174,6 +187,15 @@ export async function getUserEffectivePermissions(
   const response = await apiClient.get<ApiResult<EffectivePermissionDto[]>>(
     `/UserPermission/${userId}/effective`,
   );
+  return response.data;
+}
+
+export async function getUserEffectivePermissionGroups(
+  userId: string,
+): Promise<ApiResult<EffectivePermissionGroupDto[]>> {
+  const response = await apiClient.get<
+    ApiResult<EffectivePermissionGroupDto[]>
+  >(`/UserPermission/${userId}/groups/effective`);
   return response.data;
 }
 

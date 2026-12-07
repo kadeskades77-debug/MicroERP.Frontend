@@ -1,10 +1,8 @@
 import { useState } from "react";
 
 import {
-  Box,
   Button,
   Chip,
-  Divider,
   Grid,
 } from "@mui/material";
 import { useNavigate, useParams } from "react-router-dom";
@@ -18,6 +16,7 @@ import {
   PageError,
   PageHeader,
   PageLoading,
+  PageShell,
   SectionCard,
 } from "../../../components";
 import { useAuthStore } from "../../auth/store/authStore";
@@ -78,7 +77,7 @@ export function HolidayDetailPage() {
     );
 
   return (
-    <Box sx={{ maxWidth: 900 }}>
+    <PageShell width="detail">
       <PageHeader
         title={t("holiday.detailTitle")}
         subtitle={holiday.name}
@@ -92,7 +91,7 @@ export function HolidayDetailPage() {
             <Button
               variant="outlined"
               onClick={() => void navigate("/holidays")}
-              sx={{ borderColor: "divider", color: "text.secondary" }}
+              sx={{ color: "text.secondary" }}
             >
               {t("common.cancel")}
             </Button>
@@ -118,8 +117,6 @@ export function HolidayDetailPage() {
       />
 
       <SectionCard sx={{ mb: 3 }}>
-        <Divider sx={{ mb: 3 }} />
-
         <Grid container spacing={3}>
           <Grid size={{ xs: 12, sm: 6 }}>
             <DetailRow label={t("holiday.name")} value={holiday.name} />
@@ -182,6 +179,6 @@ export function HolidayDetailPage() {
         onConfirm={handleDelete}
         onCancel={() => setDeleteDialogOpen(false)}
       />
-    </Box>
+    </PageShell>
   );
 }

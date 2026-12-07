@@ -8,9 +8,6 @@ export {
   RecruitmentAccessDenied,
   RecruitmentPageAccess,
 } from "./RecruitmentPageAccess";
-export { RecruitmentActionContainer } from "./RecruitmentActionContainer";
-export { RecruitmentActionMenu } from "./RecruitmentActionMenu";
-export type { RecruitmentActionMenuItem } from "./RecruitmentActionMenu";
 export { RecruitmentReasonDialog } from "./RecruitmentReasonDialog";
 export { RecruitmentStatusBadge } from "./RecruitmentStatusBadge";
 export type { RecruitmentStatusKind } from "./RecruitmentStatusBadge";

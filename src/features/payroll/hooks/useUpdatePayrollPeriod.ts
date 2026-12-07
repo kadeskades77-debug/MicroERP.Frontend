@@ -19,6 +19,9 @@ export function useUpdatePayrollPeriod() {
       void queryClient.invalidateQueries({
         queryKey: payrollKeys.periods(),
       });
+      void queryClient.invalidateQueries({
+        queryKey: payrollKeys.auditHistoryRoot(),
+      });
     },
   });
 }

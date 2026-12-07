@@ -4,9 +4,13 @@ import { getAuditLogs } from "../api/auditApi";
 import { auditKeys } from "../query-keys";
 import type { AuditLogFilterDto } from "../types/audit.types";
 
-export function useAuditLogs(filter: AuditLogFilterDto) {
+export function useAuditLogs(
+  filter: AuditLogFilterDto,
+  options?: { enabled?: boolean },
+) {
   return useQuery({
-    queryKey: auditKeys.logs({ pageNumber: filter.pageNumber, pageSize: filter.pageSize }),
+    queryKey: auditKeys.logs(filter),
     queryFn: () => getAuditLogs(filter),
+    enabled: options?.enabled ?? true,
   });
 }

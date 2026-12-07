@@ -12,10 +12,8 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
-  TextField,
   Tooltip,
   Typography,
   useMediaQuery,
@@ -27,23 +25,10 @@ import { useNavigate } from "react-router-dom";
 import { hasPermission, permissions } from "../../../../app/authorization";
 import { useTranslation } from "../../../../app/i18n";
 import { useAuthStore } from "../../../auth/store/authStore";
-import {
-  EmptyState,
-  LoadingSkeleton,
-  PageError,
-  PageHeader,
-  StatusBadge,
-} from "../../../../components";
+import { AccessDenied, EmptyState, FilterBar, LoadingSkeleton, PageError, PageHeader, PageShell, SearchField, StatusBadge, TableRegion } from "../../../../components";
+import { rowKeyboardProps } from "../../../../components/tableRowKeyboard";
 import { useUsers } from "../hooks/useUsers";
-
-function getInitials(name: string) {
-  return name
-    .split(" ")
-    .map((n) => n[0])
-    .join("")
-    .toUpperCase()
-    .slice(0, 2);
-}
+import { getInitials } from "../../../employee/utils/photoUtils";
 
 export function UserListPage() {
   const { t } = useTranslation();
@@ -81,7 +66,7 @@ export function UserListPage() {
 
   if (!canView) {
     return (
-      <Box sx={{ maxWidth: 1400 }}>
+      <PageShell>
         <PageHeader
           title={t("users.title")}
           subtitle={t("users.subtitle")}
@@ -91,21 +76,14 @@ export function UserListPage() {
           ]}
         />
         <Card elevation={0} sx={{ border: 1, borderColor: "divider", borderRadius: 3 }}>
-          <Box sx={{ py: 8, textAlign: "center" }}>
-            <Typography variant="h6" sx={{ color: "text.secondary", mb: 1 }}>
-              {t("employee.accessDenied")}
-            </Typography>
-            <Typography variant="body2" sx={{ color: "text.secondary" }}>
-              {t("users.noPermission")}
-            </Typography>
-          </Box>
+          <AccessDenied />
         </Card>
-      </Box>
+      </PageShell>
     );
   }
 
   return (
-    <Box sx={{ maxWidth: 1400 }}>
+    <PageShell>
       <PageHeader
         title={t("users.title")}
         subtitle={t("users.subtitle")}
@@ -134,26 +112,13 @@ export function UserListPage() {
           borderRadius: 3,
         }}
       >
-        <Box
-          sx={{
-            display: "flex",
-            gap: 1.5,
-            p: 2.5,
-            borderBottom: 1,
-            borderColor: "divider",
-            flexWrap: "wrap",
-          }}
-        >
-          <TextField
-            size="small"
+        <FilterBar>
+          <SearchField
             placeholder={t("users.searchPlaceholder")}
             value={searchText}
-            onChange={(e) => { setSearchText(e.target.value); setPage(1); }}
-            sx={{
-              minWidth: { xs: "100%", sm: 280 },
-              "& .MuiOutlinedInput-root": {
-                backgroundColor: "background.default",
-              },
+            onChange={(value) => {
+              setSearchText(value);
+              setPage(1);
             }}
           />
 
@@ -170,7 +135,7 @@ export function UserListPage() {
               <MenuItem value="inactive">{t("users.inactive")}</MenuItem>
             </Select>
           </FormControl>
-        </Box>
+        </FilterBar>
 
         {isLoading && <LoadingSkeleton rows={5} columns={7} />}
 
@@ -199,7 +164,7 @@ export function UserListPage() {
 
         {!isLoading && !isError && users.length > 0 && (
           <>
-            <TableContainer sx={{ overflowX: "auto" }}>
+            <TableRegion label={t("users.title")}>
               <Table size={isMobile ? "small" : "medium"} sx={{ minWidth: { xs: 640, sm: 800 } }}>
                 <TableHead>
                   <TableRow>
@@ -238,6 +203,7 @@ export function UserListPage() {
                           backgroundColor: "action.hover",
                         },
                       }}
+                      {...rowKeyboardProps(() => navigate(`/admin/users/${user.id}`))}
                       onClick={() => navigate(`/admin/users/${user.id}`)}
                     >
                       <TableCell>
@@ -330,7 +296,7 @@ export function UserListPage() {
                   ))}
                 </TableBody>
               </Table>
-            </TableContainer>
+            </TableRegion>
 
             {totalPages > 1 && (
               <Box
@@ -354,6 +320,6 @@ export function UserListPage() {
           </>
         )}
       </Card>
-    </Box>
+    </PageShell>
   );
 }

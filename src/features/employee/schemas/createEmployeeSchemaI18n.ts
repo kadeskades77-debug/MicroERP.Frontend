@@ -11,9 +11,10 @@ export function createEmployeeSchema(t: TFunction) {
 
     email: z
       .string()
-      .min(1, t("common.required"))
       .email(t("common.emailInvalid"))
-      .max(256, t("common.stringMax", { max: "256" })),
+      .max(256, t("common.stringMax", { max: "256" }))
+      .optional()
+      .or(z.literal("")),
 
     phone: z
       .string()

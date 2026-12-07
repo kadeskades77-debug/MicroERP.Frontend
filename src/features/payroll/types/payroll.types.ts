@@ -1,3 +1,10 @@
+import type {
+  AdjustmentType,
+} from "../setup/types/payrollAdjustment.types";
+import type {
+  LoanInstallmentStatus,
+} from "../setup/types/employeeLoan.types";
+
 export const PayrollStatus = {
   Draft: 1,
   Calculated: 2,
@@ -18,7 +25,7 @@ export interface PayrollPeriodDto {
   id: number;
   year: number;
   month: number;
-  status: PayrollPeriodStatus;
+  status: PayrollPeriodStatus | null;
   startDate: string;
   endDate: string;
 }
@@ -26,8 +33,8 @@ export interface PayrollPeriodDto {
 export interface CreatePayrollPeriodDto {
   year: number;
   month: number;
-  startDate: string;
-  endDate: string;
+  startDate?: string;
+  endDate?: string;
 }
 
 export interface UpdatePayrollPeriodDto {
@@ -39,9 +46,10 @@ export interface PayrollListDto {
   id: number;
   employeeId: number;
   employeeName: string;
+  department: string | null;
   periodId: number;
   periodName: string;
-  status: PayrollStatus;
+  status: PayrollStatus | null;
   grossSalary: number;
   totalAllowances: number;
   totalOvertime: number;
@@ -59,31 +67,34 @@ export interface PayrollFilterDto {
   pageSize: number;
 }
 
-export interface PayrollItemDto {
-  id: number;
-  name: string;
+export interface PayslipItemDto {
+  componentName: string;
   amount: number;
-  source: string;
+  type: number;
+}
+
+export interface PayrollDetailItemDto {
+  salaryComponentId: number;
+  componentName: string;
+  type: string;
+  amount: number;
 }
 
 export interface PayrollDetailsDto {
   id: number;
   employeeId: number;
   employeeName: string;
-  departmentName: string;
-  positionName: string;
-  periodId: number;
-  periodName: string;
-  status: PayrollStatus;
-  basicSalary: number;
+  period: string;
   grossSalary: number;
   totalAllowances: number;
-  totalOvertime: number;
   totalDeductions: number;
   netSalary: number;
-  bankName: string | null;
-  bankAccountNumber: string | null;
-  items: PayrollItemDto[];
+  status: PayrollStatus | null;
+  approvedOn: string | null;
+  approvedByUserName: string | null;
+  paidOn: string | null;
+  paidByUserName: string | null;
+  items: PayrollDetailItemDto[];
 }
 
 export interface PayslipDto {
@@ -104,7 +115,7 @@ export interface PayslipDto {
   netSalary: number;
   bankName: string | null;
   bankAccountNumber: string | null;
-  items: PayrollItemDto[];
+  items: PayslipItemDto[];
 }
 
 export interface PayrollSummaryDto {
@@ -117,7 +128,7 @@ export interface PayrollSummaryDto {
   totalOvertime: number;
   totalDeductions: number;
   netSalary: number;
-  status: PayrollStatus;
+  status: PayrollStatus | null;
 }
 
 export interface PayrollSummaryReportDto {
@@ -177,44 +188,67 @@ export interface PayrollTrendFilterDto {
 
 // ── Report DTOs ──────────────────────────────────────────────
 
+export interface PayrollDetailsItemReportDto {
+  salaryComponentId: number;
+  componentName: string;
+  type: string;
+  amount: number;
+}
+
 export interface PayrollDetailsReportDto {
-  id: number;
+  payrollId: number;
   employeeId: number;
   employeeName: string;
-  departmentName: string;
-  positionName: string;
-  periodId: number;
-  periodName: string;
-  status: PayrollStatus;
-  basicSalary: number;
+  department: string;
+  period: string;
+  status: PayrollStatus | null;
   grossSalary: number;
   totalAllowances: number;
   totalOvertime: number;
   totalDeductions: number;
   netSalary: number;
+  approvedOn?: string | null;
+  approvedByUserName?: string | null;
+  paidOn?: string | null;
+  bankName?: string | null;
+  bankAccountNumber?: string | null;
+  iban?: string | null;
+  paidByUserName?: string | null;
+  items: PayrollDetailsItemReportDto[];
 }
 
 export interface PayrollDetailsReportFilterDto {
-  payrollPeriodId: number;
-  departmentId?: number;
-  employeeId?: number;
-  status?: PayrollStatus;
+  payrollId: number;
 }
 
 export interface EmployeePayrollHistoryReportDto {
-  id: number;
+  payrollId: number;
+  payrollPeriodId: number;
   employeeId: number;
   employeeName: string;
-  departmentName: string;
-  positionName: string;
-  periodId: number;
+  department: string | null;
+  positionNameAr: string | null;
+  positionNameEn: string | null;
   periodName: string;
-  status: PayrollStatus;
+  status: PayrollStatus | null;
   grossSalary: number;
   totalAllowances: number;
   totalOvertime: number;
   totalDeductions: number;
   netSalary: number;
+}
+
+export interface EmployeePayrollHistoryTotalsDto {
+  grossSalary: number;
+  totalAllowances: number;
+  totalOvertime: number;
+  totalDeductions: number;
+  netSalary: number;
+}
+
+export interface EmployeePayrollHistoryReportResultDto {
+  items: EmployeePayrollHistoryReportDto[];
+  totals: EmployeePayrollHistoryTotalsDto;
 }
 
 export interface EmployeePayrollHistoryReportFilterDto {
@@ -232,7 +266,6 @@ export interface SalaryComponentReportDto {
 
 export interface SalaryComponentReportFilterDto {
   payrollPeriodId: number;
-  departmentId?: number;
 }
 
 export interface AdjustmentReportDto {
@@ -250,7 +283,6 @@ export interface AdjustmentReportDto {
 
 export interface AdjustmentReportFilterDto {
   payrollPeriodId: number;
-  departmentId?: number;
   employeeId?: number;
   type?: string;
 }
@@ -258,13 +290,12 @@ export interface AdjustmentReportFilterDto {
 export interface AttendanceDeductionReportDto {
   employeeId: number;
   employeeName: string;
-  departmentName: string;
-  periodName: string;
-  lateDeduction: number;
-  absentDeduction: number;
-  earlyLeaveDeduction: number;
-  lostTimeDeduction: number;
-  totalAttendanceDeduction: number;
+  department: string;
+  absentDays: number;
+  lateMinutes: number;
+  earlyLeaveMinutes: number;
+  lostTimeMinutes: number;
+  deductionAmount: number;
 }
 
 export interface AttendanceDeductionReportFilterDto {
@@ -281,7 +312,7 @@ export interface BankTransferEmployeeDto {
   accountNumber: string | null;
   iban: string | null;
   amount: number;
-  status: PayrollStatus;
+  status: PayrollStatus | null;
 }
 
 export interface BankTransferReportDto {
@@ -492,7 +523,7 @@ export interface BankTransferCheckDto {
 export interface AdjustmentDetailDto {
   adjustmentId: number;
   title: string;
-  type: number;
+  type: AdjustmentType | null;
   amount: number;
 }
 
@@ -510,7 +541,7 @@ export interface LoanInstallmentDetailDto {
   loanTitle: string;
   installmentNumber: number;
   amount: number;
-  status: number;
+  status: LoanInstallmentStatus | null;
 }
 
 export interface LoanCheckDto {
@@ -532,7 +563,7 @@ export interface PayrollReconciliationItemDto {
   employeeName: string;
   department: string;
   payrollId?: number;
-  payrollStatus?: PayrollStatus;
+  payrollStatus?: PayrollStatus | null;
   grossSalary?: number;
   totalAllowances?: number;
   totalOvertime?: number;

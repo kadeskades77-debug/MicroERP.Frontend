@@ -1,11 +1,13 @@
-import { Box, Card, Typography } from "@mui/material";
+import { Card } from "@mui/material";
 import type { ReactNode } from "react";
 
 import { hasPermission } from "../../../app/authorization";
 import { useTranslation } from "../../../app/i18n";
 import {
+  AccessDenied,
   EmptyState,
   PageHeader,
+  PageShell,
   type BreadcrumbItem,
 } from "../../../components";
 import { useAuthStore } from "../../auth/store/authStore";
@@ -30,10 +32,8 @@ export function RecruitmentAccessDenied({
   subtitle,
   breadcrumbs,
 }: RecruitmentAccessDeniedProps) {
-  const { t } = useTranslation();
-
   return (
-    <Box sx={{ maxWidth: 1400 }}>
+    <PageShell width="list">
       <PageHeader
         title={title}
         subtitle={subtitle}
@@ -43,13 +43,9 @@ export function RecruitmentAccessDenied({
         elevation={0}
         sx={{ border: 1, borderColor: "divider", borderRadius: 3 }}
       >
-        <Box sx={{ py: 8, textAlign: "center" }}>
-          <Typography variant="h6" sx={{ color: "text.secondary", mb: 1 }}>
-            {t("common.accessDenied")}
-          </Typography>
-        </Box>
+        <AccessDenied />
       </Card>
-    </Box>
+    </PageShell>
   );
 }
 
@@ -84,7 +80,7 @@ export function RecruitmentPageAccess({
   }
 
   return (
-    <Box sx={{ maxWidth: 1400 }}>
+    <PageShell width="list">
       <PageHeader
         title={title}
         subtitle={subtitle}
@@ -102,6 +98,6 @@ export function RecruitmentPageAccess({
           />
         )}
       </Card>
-    </Box>
+    </PageShell>
   );
 }

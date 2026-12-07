@@ -1,9 +1,14 @@
-import { Box, Button } from "@mui/material";
+import { Button } from "@mui/material";
 import { useNavigate, useParams } from "react-router-dom";
 
 import { hasPermission, permissions } from "../../../app/authorization";
 import { useTranslation } from "../../../app/i18n";
-import { PageError, PageHeader, PageLoading } from "../../../components";
+import {
+  PageError,
+  PageHeader,
+  PageLoading,
+  PageShell,
+} from "../../../components";
 import { useAuthStore } from "../../auth/store/authStore";
 import { RecruitmentAccessDenied, VacancyForm } from "../components";
 import { useJobVacancy } from "../hooks/useVacancies";
@@ -44,13 +49,13 @@ export function UpdateVacancyPage() {
 
   if (isError || !data?.data) {
     return (
-      <Box sx={{ maxWidth: 1000 }}>
+      <PageShell width="detail">
         <PageHeader
           title={t("recruitment.vacancies.editTitle")}
           breadcrumbs={breadcrumbs}
         />
         <PageError message={error?.message ?? t("recruitment.common.loadError")} />
-      </Box>
+      </PageShell>
     );
   }
 
@@ -61,7 +66,7 @@ export function UpdateVacancyPage() {
     vacancy.status === VacancyStatus.Cancelled
   ) {
     return (
-      <Box sx={{ maxWidth: 1000 }}>
+      <PageShell width="detail">
         <PageHeader
           title={t("recruitment.vacancies.editTitle")}
           breadcrumbs={breadcrumbs}
@@ -69,19 +74,19 @@ export function UpdateVacancyPage() {
             <Button
               variant="outlined"
               onClick={() => navigate(`/recruitment/vacancies/${vacancyId}`)}
-              sx={{ borderColor: "divider", color: "text.secondary" }}
+              sx={{ color: "text.secondary" }}
             >
               {t("recruitment.common.backToList")}
             </Button>
           }
         />
         <PageError message={t("recruitment.vacancies.editNotAllowed")} />
-      </Box>
+      </PageShell>
     );
   }
 
   return (
-    <Box sx={{ maxWidth: 1000 }}>
+    <PageShell width="detail">
       <PageHeader
         title={t("recruitment.vacancies.editTitle")}
         subtitle={t("recruitment.vacancies.editSubtitle")}
@@ -90,13 +95,13 @@ export function UpdateVacancyPage() {
           <Button
             variant="outlined"
             onClick={() => navigate(`/recruitment/vacancies/${vacancyId}`)}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
+            sx={{ color: "text.secondary" }}
           >
             {t("common.cancel")}
           </Button>
         }
       />
       <VacancyForm vacancy={vacancy} />
-    </Box>
+    </PageShell>
   );
 }

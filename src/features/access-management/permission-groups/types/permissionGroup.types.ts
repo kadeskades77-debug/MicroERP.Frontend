@@ -4,6 +4,7 @@ export interface PermissionGroupListDto {
   key: string;
   description: string | null;
   isSystem: boolean;
+  isRequired: boolean;
   permissions: string[];
 }
 
@@ -13,6 +14,7 @@ export interface PermissionGroupDetailDto {
   key: string;
   description: string | null;
   isSystem: boolean;
+  isRequired: boolean;
   permissions: string[];
 }
 

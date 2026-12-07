@@ -1,8 +1,5 @@
 import type { CandidateSource } from "./recruitment.enums";
-import type {
-  PageFilter,
-  RecruitmentPagedResult,
-} from "./recruitmentQuery.types";
+import type { PageFilter } from "./recruitmentQuery.types";
 
 export interface CandidateListDto {
   id: number;
@@ -61,6 +58,3 @@ export interface UpdateCandidateDto {
 }
 
 export type CandidateFilterDto = PageFilter;
-
-export type CandidatePagedResult =
-  RecruitmentPagedResult<CandidateListDto>;

@@ -5,11 +5,9 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TablePagination,
   TableRow,
-  TextField,
   Tooltip,
   Typography,
 } from "@mui/material";
@@ -20,9 +18,13 @@ import { hasPermission, permissions } from "../../../app/authorization";
 import { useTranslation } from "../../../app/i18n";
 import {
   EmptyState,
+  FilterBar,
   LoadingSkeleton,
   PageError,
+  SearchField,
+  TableRegion,
 } from "../../../components";
+import { rowKeyboardProps } from "../../../components/tableRowKeyboard";
 import { useAuthStore } from "../../auth/store/authStore";
 import { RecruitmentPageAccess, RecruitmentStatusBadge } from "../components";
 import { useJobVacancies } from "../hooks/useVacancies";
@@ -88,7 +90,7 @@ export function VacancyListPage() {
             <Button
               variant="outlined"
               onClick={() => navigate("/recruitment/vacancies/deleted")}
-              sx={{ borderColor: "divider", color: "text.secondary" }}
+              sx={{ color: "text.secondary" }}
             >
               {t("recruitment.common.deleted")}
             </Button>
@@ -109,26 +111,13 @@ export function VacancyListPage() {
         </>
       }
     >
-      <Box
-        sx={{
-          p: 2.5,
-          borderBottom: 1,
-          borderColor: "divider",
-        }}
-      >
-        <TextField
-          size="small"
+      <FilterBar>
+        <SearchField
           placeholder={t("recruitment.common.searchPlaceholder")}
           value={searchText}
-          onChange={(event) => handleSearchChange(event.target.value)}
-          sx={{
-            minWidth: { xs: "100%", sm: 320 },
-            "& .MuiOutlinedInput-root": {
-              backgroundColor: "background.default",
-            },
-          }}
+          onChange={handleSearchChange}
         />
-      </Box>
+      </FilterBar>
 
       {isLoading && <LoadingSkeleton rows={5} columns={9} />}
 
@@ -157,7 +146,7 @@ export function VacancyListPage() {
 
       {!isLoading && !isError && vacancies.length > 0 && (
         <>
-          <TableContainer sx={{ overflowX: "auto" }}>
+          <TableRegion label={t("recruitment.vacancies.title")}>
             <Table sx={{ minWidth: { xs: 700, sm: 1100 } }}>
               <TableHead>
                 <TableRow>
@@ -178,6 +167,9 @@ export function VacancyListPage() {
                     key={vacancy.id}
                     hover
                     sx={{ cursor: "pointer" }}
+                    {...rowKeyboardProps(() =>
+                      navigate(`/recruitment/vacancies/${vacancy.id}`),
+                    )}
                     onClick={() =>
                       navigate(`/recruitment/vacancies/${vacancy.id}`)
                     }
@@ -252,7 +244,7 @@ export function VacancyListPage() {
                 ))}
               </TableBody>
             </Table>
-          </TableContainer>
+          </TableRegion>
 
           <TablePagination
             component="div"

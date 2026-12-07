@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import Assessment from "@mui/icons-material/Assessment";
@@ -24,7 +24,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TablePagination,
   TableRow,
@@ -34,16 +33,13 @@ import {
   useMediaQuery,
   useTheme,
 } from "@mui/material";
+import { alpha, darken, lighten } from "@mui/material/styles";
 
 import { hasPermission, permissions } from "../../../app/authorization";
+import { chartTokens } from "../../../app/theme/tokens";
 import { useTranslation } from "../../../app/i18n";
 import { useSnackbar } from "../../../app/providers/SnackbarContext";
-import {
-  EmptyState,
-  LoadingSkeleton,
-  PageError,
-  PageHeader,
-} from "../../../components";
+import { AccessDenied, EmptyState, FilterBar, LoadingSkeleton, PageError, PageHeader, PageShell, StatCard, TableRegion } from "../../../components";
 import { sanitizeFilename, triggerDownload } from "../../../utils/downloadUtils";
 import { useAuthStore } from "../../auth/store/authStore";
 import { useDepartmentLookup } from "../../employee/hooks/useDepartmentLookup";
@@ -233,9 +229,18 @@ export function RecruitmentReportsPage() {
   const { t, language } = useTranslation();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
+  const isDark = theme.palette.mode === "dark";
   const { showError, showSuccess } = useSnackbar();
   const { currentUser } = useAuthStore();
+  const tableTitleId = useId();
   const [searchParams, setSearchParams] = useSearchParams();
+
+  const accent = (main: string) => (isDark ? lighten(main, 0.3) : main);
+  const accentTint = (main: string) => alpha(main, isDark ? 0.3 : 0.1);
+  const kpiAccent = (main: string) => ({
+    color: accent(main),
+    lightColor: accentTint(main),
+  });
 
   const canView = hasPermission(
     currentUser?.permissions,
@@ -425,8 +430,9 @@ export function RecruitmentReportsPage() {
 
   if (!canView) {
     return (
-      <Box sx={{ maxWidth: 1400 }}>
+      <PageShell>
         <PageHeader
+          titleId={tableTitleId}
           title={t("recruitment.reports.title")}
           subtitle={t("recruitment.reports.subtitle")}
           breadcrumbs={[
@@ -434,11 +440,8 @@ export function RecruitmentReportsPage() {
             { label: t("recruitment.reports.title") },
           ]}
         />
-        <EmptyState
-          title={t("common.accessDenied")}
-          description={t("recruitment.common.noPermission")}
-        />
-      </Box>
+        <AccessDenied />
+      </PageShell>
     );
   }
 
@@ -455,8 +458,7 @@ export function RecruitmentReportsPage() {
           key: "openVacancies",
           icon: <WorkOutline fontSize="small" />,
           label: t("recruitment.reports.kpiOpenVacancies"),
-          color: "#4F46E5",
-          lightColor: "rgba(79,70,229,0.1)",
+          ...kpiAccent(theme.palette.primary.main),
           displayValue: formatRecruitmentNumber(
             dashboard.openVacancies,
             language,
@@ -466,8 +468,7 @@ export function RecruitmentReportsPage() {
           key: "totalCandidates",
           icon: <Assessment fontSize="small" />,
           label: t("recruitment.reports.kpiTotalCandidates"),
-          color: "#0891B2",
-          lightColor: "rgba(8,145,178,0.1)",
+          ...kpiAccent(theme.palette.info.main),
           displayValue: formatRecruitmentNumber(
             dashboard.totalCandidates,
             language,
@@ -477,8 +478,7 @@ export function RecruitmentReportsPage() {
           key: "totalApplications",
           icon: <Description fontSize="small" />,
           label: t("recruitment.reports.kpiTotalApplications"),
-          color: "#7C3AED",
-          lightColor: "rgba(124,58,237,0.1)",
+          ...kpiAccent(chartTokens.palette[4]),
           displayValue: formatRecruitmentNumber(
             dashboard.totalApplications,
             language,
@@ -488,8 +488,7 @@ export function RecruitmentReportsPage() {
           key: "totalInterviews",
           icon: <EventNote fontSize="small" />,
           label: t("recruitment.reports.kpiTotalInterviews"),
-          color: "#DB2777",
-          lightColor: "rgba(219,39,119,0.1)",
+          ...kpiAccent(chartTokens.palette[5]),
           displayValue: formatRecruitmentNumber(
             dashboard.totalInterviews,
             language,
@@ -499,8 +498,7 @@ export function RecruitmentReportsPage() {
           key: "pendingOffers",
           icon: <Description fontSize="small" />,
           label: t("recruitment.reports.kpiPendingOffers"),
-          color: "#D97706",
-          lightColor: "rgba(217,119,6,0.1)",
+          ...kpiAccent(theme.palette.warning.main),
           displayValue: formatRecruitmentNumber(
             dashboard.pendingOffers,
             language,
@@ -510,16 +508,14 @@ export function RecruitmentReportsPage() {
           key: "totalHires",
           icon: <WorkOutline fontSize="small" />,
           label: t("recruitment.reports.kpiTotalHires"),
-          color: "#059669",
-          lightColor: "rgba(5,150,105,0.1)",
+          ...kpiAccent(theme.palette.success.main),
           displayValue: formatRecruitmentNumber(dashboard.totalHires, language),
         },
         {
           key: "avgTimeToHire",
           icon: <TrendingUp fontSize="small" />,
           label: t("recruitment.reports.kpiAvgTimeToHire"),
-          color: "#DC2626",
-          lightColor: "rgba(220,38,38,0.1)",
+          ...kpiAccent(theme.palette.error.main),
           displayValue:
             dashboard.averageTimeToHireDays == null
               ? "—"
@@ -529,8 +525,7 @@ export function RecruitmentReportsPage() {
           key: "conversionRate",
           icon: <TrendingUp fontSize="small" />,
           label: t("recruitment.reports.kpiConversionRate"),
-          color: "#2563EB",
-          lightColor: "rgba(37,99,235,0.1)",
+          ...kpiAccent(darken(theme.palette.info.main, 0.15)),
           displayValue: formatRecruitmentPercent(
             dashboard.applicationToHireConversionRate,
             language,
@@ -590,7 +585,7 @@ export function RecruitmentReportsPage() {
     ];
 
     return (
-      <TableContainer sx={{ overflowX: "auto" }}>
+      <TableRegion labelId={tableTitleId}>
         <Table size={isMobile ? "small" : "medium"} sx={{ minWidth: 400 }}>
           <TableHead>
             <TableRow>
@@ -626,7 +621,7 @@ export function RecruitmentReportsPage() {
             ))}
           </TableBody>
         </Table>
-      </TableContainer>
+      </TableRegion>
     );
   }
 
@@ -1013,8 +1008,9 @@ export function RecruitmentReportsPage() {
     (activeTab === "applications" ? !pipeline : items.length === 0);
 
   return (
-    <Box sx={{ maxWidth: 1400 }}>
+    <PageShell>
       <PageHeader
+        titleId={tableTitleId}
         title={t("recruitment.reports.title")}
         subtitle={t("recruitment.reports.subtitle")}
         breadcrumbs={[
@@ -1027,6 +1023,7 @@ export function RecruitmentReportsPage() {
               <Button
                 variant="outlined"
                 size="small"
+                aria-busy={exporting === "excel"}
                 startIcon={
                   exporting === "excel" ? (
                     <CircularProgress size={16} />
@@ -1042,6 +1039,7 @@ export function RecruitmentReportsPage() {
               <Button
                 variant="outlined"
                 size="small"
+                aria-busy={exporting === "pdf"}
                 startIcon={
                   exporting === "pdf" ? (
                     <CircularProgress size={16} />
@@ -1084,64 +1082,13 @@ export function RecruitmentReportsPage() {
           <Grid container spacing={{ xs: 1.5, sm: 2 }}>
             {dashboardCards.map((card) => (
               <Grid key={card.key} size={{ xs: 6, md: 3 }}>
-                <Card
-                  elevation={0}
-                  sx={{
-                    border: 1,
-                    borderColor: "divider",
-                    borderRadius: 3,
-                    height: "100%",
-                  }}
-                >
-                  <Box
-                    sx={{
-                      display: "flex",
-                      alignItems: "flex-start",
-                      gap: 1.5,
-                      p: { xs: 1.5, sm: 2 },
-                    }}
-                  >
-                    <Box
-                      sx={{
-                        width: 40,
-                        height: 40,
-                        borderRadius: 1.5,
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        bgcolor: card.lightColor,
-                        color: card.color,
-                        flexShrink: 0,
-                      }}
-                    >
-                      {card.icon}
-                    </Box>
-                    <Box sx={{ minWidth: 0 }}>
-                      <Typography
-                        variant="h4"
-                        sx={{
-                          fontWeight: 700,
-                          lineHeight: 1.2,
-                          fontSize: { xs: "1.25rem", sm: "1.375rem" },
-                          fontVariantNumeric: "tabular-nums",
-                        }}
-                      >
-                        {card.displayValue}
-                      </Typography>
-                      <Typography
-                        variant="body2"
-                        sx={{
-                          color: "text.secondary",
-                          fontSize: { xs: "0.6875rem", sm: "0.75rem" },
-                          fontWeight: 500,
-                          lineHeight: 1.4,
-                        }}
-                      >
-                        {card.label}
-                      </Typography>
-                    </Box>
-                  </Box>
-                </Card>
+                <StatCard
+                  icon={card.icon}
+                  label={card.label}
+                  value={card.displayValue}
+                  color={card.color}
+                  lightColor={card.lightColor}
+                />
               </Grid>
             ))}
           </Grid>
@@ -1165,11 +1112,6 @@ export function RecruitmentReportsPage() {
           sx={{
             px: 2,
             minHeight: 44,
-            "& .MuiTab-root": {
-              minHeight: 44,
-              textTransform: "none",
-              fontWeight: 500,
-            },
           }}
         >
           <Tab
@@ -1202,16 +1144,30 @@ export function RecruitmentReportsPage() {
           mb: 2,
         }}
       >
-        <Box
-          sx={{
-            display: "flex",
-            gap: 1.5,
-            p: 2.5,
-            borderBottom: hasActiveFilters ? 1 : 0,
-            borderColor: "divider",
-            flexWrap: "wrap",
-            alignItems: "center",
-          }}
+        <FilterBar
+          sx={{ alignItems: "center", borderBottom: hasActiveFilters ? 1 : 0 }}
+          label={t("recruitment.reports.title")}
+          actions={
+            <>
+            <Button
+              variant="outlined"
+              size="small"
+              onClick={handleResetFilters}
+              disabled={!hasActiveFilters}
+              sx={{ color: "text.secondary" }}
+            >
+              {t("common.clear")}
+            </Button>
+            <Button
+              variant="contained"
+              size="small"
+              onClick={handleApplyFilters}
+              startIcon={<Search />}
+            >
+              {t("recruitment.reports.apply")}
+            </Button>
+            </>
+          }
         >
           <TextField
             size="small"
@@ -1337,27 +1293,7 @@ export function RecruitmentReportsPage() {
               </FormControl>
             </>
           )}
-
-          <Box sx={{ display: "flex", gap: 1, ml: { xs: 0, sm: "auto" } }}>
-            <Button
-              variant="outlined"
-              size="small"
-              onClick={handleResetFilters}
-              disabled={!hasActiveFilters}
-              sx={{ borderColor: "divider", color: "text.secondary" }}
-            >
-              {t("common.clear")}
-            </Button>
-            <Button
-              variant="contained"
-              size="small"
-              onClick={handleApplyFilters}
-              startIcon={<Search />}
-            >
-              {t("recruitment.reports.apply")}
-            </Button>
-          </Box>
-        </Box>
+        </FilterBar>
 
         {hasActiveFilters && (
           <Box
@@ -1458,7 +1394,7 @@ export function RecruitmentReportsPage() {
 
         {!isLoading && !isError && !showEmpty && (
           <>
-            <TableContainer sx={{ overflowX: "auto" }}>
+            <TableRegion labelId={tableTitleId}>
               <Table
                 size={isMobile ? "small" : "medium"}
                 sx={{ minWidth: { xs: 700, sm: minWidthByTab[activeTab] } }}
@@ -1466,7 +1402,7 @@ export function RecruitmentReportsPage() {
                 <TableHead>{renderTableHead()}</TableHead>
                 <TableBody>{renderTableBody()}</TableBody>
               </Table>
-            </TableContainer>
+            </TableRegion>
             {activeTab !== "applications" && (
               <TablePagination
                 component="div"
@@ -1485,6 +1421,6 @@ export function RecruitmentReportsPage() {
           </>
         )}
       </Card>
-    </Box>
+    </PageShell>
   );
 }

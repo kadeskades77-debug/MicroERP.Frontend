@@ -1,6 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
-  Alert,
   Box,
   Button,
   CircularProgress,
@@ -15,7 +14,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { hasPermission, permissions } from "../../../app/authorization";
 import { useTranslation } from "../../../app/i18n";
 import { useSnackbar } from "../../../app/providers/SnackbarContext";
-import { PageHeader, SectionCard } from "../../../components";
+import { FormError, PageHeader, PageShell, SectionCard } from "../../../components";
 import { useAuthStore } from "../../auth/store/authStore";
 import { getCandidates } from "../api/candidateApi";
 import { getJobVacancies } from "../api/jobVacancyApi";
@@ -152,7 +151,7 @@ export function CreateApplicationPage() {
   }
 
   return (
-    <Box sx={{ maxWidth: 1000 }}>
+    <PageShell width="detail">
       <PageHeader
         title={t("recruitment.applications.newTitle")}
         subtitle={t("recruitment.applications.newSubtitle")}
@@ -161,7 +160,7 @@ export function CreateApplicationPage() {
           <Button
             variant="outlined"
             onClick={() => navigate("/recruitment/applications")}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
+            sx={{ color: "text.secondary" }}
           >
             {t("common.cancel")}
           </Button>
@@ -173,11 +172,7 @@ export function CreateApplicationPage() {
         onSubmit={handleSubmit(onSubmit, focusFirstFormError)}
         noValidate
       >
-        {serverError && (
-          <Alert severity="error" sx={{ mb: 3, borderRadius: 2 }}>
-            {serverError}
-          </Alert>
-        )}
+        {serverError && <FormError message={serverError} />}
 
         <SectionCard
           title={t("recruitment.applications.sectionApplication")}
@@ -244,13 +239,14 @@ export function CreateApplicationPage() {
             display: "flex",
             justifyContent: "flex-end",
             gap: 1.5,
+            mt: 3,
           }}
         >
           <Button
             variant="outlined"
             onClick={() => navigate("/recruitment/applications")}
             disabled={isSubmitting}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
+            sx={{ color: "text.secondary" }}
           >
             {t("common.cancel")}
           </Button>
@@ -268,6 +264,6 @@ export function CreateApplicationPage() {
           </Button>
         </Box>
       </Box>
-    </Box>
+    </PageShell>
   );
 }

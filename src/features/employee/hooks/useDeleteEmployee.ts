@@ -12,6 +12,15 @@ export function useDeleteEmployee() {
       void queryClient.invalidateQueries({
         queryKey: employeeKeys.lists(),
       });
+      void queryClient.invalidateQueries({
+        queryKey: employeeKeys.deleted(),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: employeeKeys.lookup(),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: employeeKeys.summary(),
+      });
     },
   });
 }

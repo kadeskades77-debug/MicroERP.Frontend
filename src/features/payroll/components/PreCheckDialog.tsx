@@ -2,7 +2,7 @@ import { useMemo } from "react";
 
 import Cancel from "@mui/icons-material/Cancel";
 import CheckCircle from "@mui/icons-material/CheckCircle";
-import ErrorOutline from "@mui/icons-material/ErrorOutline";
+import ErrorOutline from "@mui/icons-material/ErrorOutlineOutlined";
 import ExpandLess from "@mui/icons-material/ExpandLess";
 import ExpandMore from "@mui/icons-material/ExpandMore";
 import WarningAmber from "@mui/icons-material/WarningAmber";
@@ -22,10 +22,12 @@ import {
   ListItemIcon,
   ListItemText,
   Typography,
+  useTheme,
 } from "@mui/material";
 import { useState } from "react";
 
 import { useTranslation } from "../../../app/i18n";
+import { semantic } from "../../../app/theme/tokens";
 import type {
   PayrollValidationIssue,
   PayrollValidationResult,
@@ -110,7 +112,7 @@ function ValidationSummaryCard({
       </Typography>
       <Typography
         variant="caption"
-        sx={{ color: "text.secondary", fontWeight: 500, textAlign: "center" }}
+        sx={{ color, fontWeight: 500, textAlign: "center" }}
       >
         {label}
       </Typography>
@@ -180,7 +182,7 @@ function IssueGroup({
         {expanded ? <ExpandLess fontSize="small" /> : <ExpandMore fontSize="small" />}
       </Box>
       <Collapse in={expanded}>
-        <List dense disablePadding sx={{ pl: 4 }}>
+        <List dense disablePadding sx={{ ps: 4 }}>
           {issues.map((issue, idx) => (
             <ListItem key={`${issue.code}-${idx}`} sx={{ py: 0.25, px: 0 }}>
               <ListItemIcon sx={{ minWidth: 24 }}>
@@ -210,7 +212,7 @@ function IssueGroup({
                     )}
                   </Box>
                 }
-                primaryTypographyProps={{ variant: "body2" }}
+                slotProps={{ primary: { variant: "body2" } }}
               />
             </ListItem>
           ))}
@@ -231,6 +233,9 @@ export function PreCheckDialog({
   onRetry,
 }: PreCheckDialogProps) {
   const { t } = useTranslation();
+  const theme = useTheme();
+  const statusSoft = semantic.statusSoft[theme.palette.mode];
+  const statusOnSoft = semantic.statusOnSoft[theme.palette.mode];
 
   const errors = useMemo(() => result?.errors ?? [], [result?.errors]);
   const warnings = useMemo(() => result?.warnings ?? [], [result?.warnings]);
@@ -270,7 +275,7 @@ export function PreCheckDialog({
           </Box>
         )}
 
-        {!isLoading && error && (
+        {!isLoading && Boolean(error) && (
           <Box sx={{ textAlign: "center", py: 4 }}>
             <ErrorOutline sx={{ fontSize: 48, color: "error.main", mb: 1 }} />
             <Typography variant="body1" sx={{ fontWeight: 500, mb: 0.5 }}>
@@ -299,22 +304,22 @@ export function PreCheckDialog({
                 severity="Error"
                 count={result.summary.errorCount}
                 label={t("payroll.preCheck.errors")}
-                color="error.main"
-                bgColor="error.lighter"
+                color={statusOnSoft.error}
+                bgColor={statusSoft.error}
               />
               <ValidationSummaryCard
                 severity="Warning"
                 count={result.summary.warningCount}
                 label={t("payroll.preCheck.warnings")}
-                color="warning.main"
-                bgColor="warning.lighter"
+                color={statusOnSoft.warning}
+                bgColor={statusSoft.warning}
               />
               <ValidationSummaryCard
                 severity="Passed"
                 count={result.summary.passedCount}
                 label={t("payroll.preCheck.passed")}
-                color="success.main"
-                bgColor="success.lighter"
+                color={statusOnSoft.success}
+                bgColor={statusSoft.success}
               />
             </Box>
 
@@ -326,15 +331,15 @@ export function PreCheckDialog({
                   gap: 1,
                   p: 1.5,
                   borderRadius: 2,
-                  bgcolor: "error.lighter",
+                  bgcolor: statusSoft.error,
                   border: 1,
                   borderColor: "error.main",
                   borderStyle: "dashed",
                   mb: 2,
                 }}
               >
-                <Cancel sx={{ color: "error.main", fontSize: 22 }} />
-                <Typography variant="body2" sx={{ color: "error.main", fontWeight: 600 }}>
+                <Cancel sx={{ color: statusOnSoft.error, fontSize: 22 }} />
+                <Typography variant="body2" sx={{ color: statusOnSoft.error, fontWeight: 600 }}>
                   {t("payroll.preCheck.blockedMessage")}
                 </Typography>
               </Box>
@@ -399,7 +404,7 @@ export function PreCheckDialog({
         <Button onClick={onClose} sx={{ color: "text.secondary" }}>
           {t("common.close")}
         </Button>
-        {!isLoading && error && (
+        {!isLoading && Boolean(error) && (
           <Button variant="contained" onClick={onRetry}>
             {t("common.retry")}
           </Button>

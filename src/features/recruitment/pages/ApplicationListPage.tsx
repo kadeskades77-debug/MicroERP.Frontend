@@ -10,11 +10,9 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TablePagination,
   TableRow,
-  TextField,
   Tooltip,
   Typography,
 } from "@mui/material";
@@ -25,9 +23,13 @@ import { hasPermission, permissions } from "../../../app/authorization";
 import { useTranslation } from "../../../app/i18n";
 import {
   EmptyState,
+  FilterBar,
   LoadingSkeleton,
   PageError,
+  SearchField,
+  TableRegion,
 } from "../../../components";
+import { rowKeyboardProps } from "../../../components/tableRowKeyboard";
 import { useAuthStore } from "../../auth/store/authStore";
 import { RecruitmentPageAccess, RecruitmentStatusBadge } from "../components";
 import { APPLICATION_STATUS_OPTIONS } from "../constants/recruitmentConstants";
@@ -115,30 +117,13 @@ export function ApplicationListPage() {
         ) : undefined
       }
     >
-      <Box
-        sx={{
-          p: 2.5,
-          borderBottom: 1,
-          borderColor: "divider",
-          display: "flex",
-          gap: 2,
-          alignItems: "center",
-          flexWrap: "wrap",
-        }}
-      >
-        <TextField
-          size="small"
+      <FilterBar sx={{ gap: 2, alignItems: "center" }}>
+        <SearchField
           placeholder={t("recruitment.common.searchPlaceholder")}
           value={searchText}
-          onChange={(event) => {
-            setSearchText(event.target.value);
+          onChange={(value) => {
+            setSearchText(value);
             setPage(0);
-          }}
-          sx={{
-            minWidth: { xs: "100%", sm: 280 },
-            "& .MuiOutlinedInput-root": {
-              backgroundColor: "background.default",
-            },
           }}
         />
         <FormControl size="small" sx={{ minWidth: 180 }}>
@@ -199,7 +184,7 @@ export function ApplicationListPage() {
             {t("recruitment.applications.clearFilters")}
           </Button>
         )}
-      </Box>
+      </FilterBar>
 
       {isLoading && <LoadingSkeleton rows={5} columns={6} />}
 
@@ -228,7 +213,7 @@ export function ApplicationListPage() {
 
       {!isLoading && !isError && applications.length > 0 && (
         <>
-          <TableContainer sx={{ overflowX: "auto" }}>
+          <TableRegion label={t("recruitment.applications.title")}>
             <Table sx={{ minWidth: { xs: 700, sm: 1000 } }}>
               <TableHead>
                 <TableRow>
@@ -248,6 +233,9 @@ export function ApplicationListPage() {
                     key={application.id}
                     hover
                     sx={{ cursor: "pointer" }}
+                    {...rowKeyboardProps(() =>
+                      navigate(`/recruitment/applications/${application.id}`),
+                    )}
                     onClick={() =>
                       navigate(`/recruitment/applications/${application.id}`)
                     }
@@ -302,7 +290,7 @@ export function ApplicationListPage() {
                 ))}
               </TableBody>
             </Table>
-          </TableContainer>
+          </TableRegion>
 
           <TablePagination
             component="div"

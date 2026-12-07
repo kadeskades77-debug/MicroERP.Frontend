@@ -256,6 +256,17 @@ declare module "@mui/icons-material/Pending" {
   export default value;
 }
 
+declare module "@mui/icons-material/ConfirmationNumber" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+declare module "@mui/icons-material/Schedule" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
 
 declare module "@mui/icons-material/FileDownload" {
   import type { SvgIconProps } from "@mui/material/SvgIcon";
@@ -263,6 +274,143 @@ declare module "@mui/icons-material/FileDownload" {
   export default value;
 }
 
+declare module "@mui/icons-material/Add" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+declare module "@mui/icons-material/Analytics" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+declare module "@mui/icons-material/ArrowBack" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+declare module "@mui/icons-material/BarChart" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+declare module "@mui/icons-material/CalendarMonth" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+declare module "@mui/icons-material/ChangeCircle" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+declare module "@mui/icons-material/ChevronRight" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+declare module "@mui/icons-material/ClearAll" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+declare module "@mui/icons-material/Close" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+declare module "@mui/icons-material/CompareArrows" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+declare module "@mui/icons-material/Delete" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+declare module "@mui/icons-material/Deselect" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+declare module "@mui/icons-material/Download" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+declare module "@mui/icons-material/Edit" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+declare module "@mui/icons-material/EventAvailable" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+declare module "@mui/icons-material/ExpandLess" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+declare module "@mui/icons-material/Groups" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+declare module "@mui/icons-material/KeyboardArrowDown" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+declare module "@mui/icons-material/KeyboardArrowUp" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+declare module "@mui/icons-material/LinkOff" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+declare module "@mui/icons-material/Lock" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+declare module "@mui/icons-material/Pause" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+declare module "@mui/icons-material/Person" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
 
 declare module "@mui/icons-material/PictureAsPdf" {
   import type { SvgIconProps } from "@mui/material/SvgIcon";
@@ -270,6 +418,35 @@ declare module "@mui/icons-material/PictureAsPdf" {
   export default value;
 }
 
+declare module "@mui/icons-material/PlayArrow" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+declare module "@mui/icons-material/PlaylistAddCheck" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+declare module "@mui/icons-material/RateReview" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+declare module "@mui/icons-material/Remove" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+declare module "@mui/icons-material/Save" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
 
 declare module "@mui/icons-material/Search" {
   import type { SvgIconProps } from "@mui/material/SvgIcon";
@@ -277,8 +454,37 @@ declare module "@mui/icons-material/Search" {
   export default value;
 }
 
+declare module "@mui/icons-material/Send" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
 
-declare module "@mui/icons-material/EventAvailable" {
+declare module "@mui/icons-material/Stop" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+declare module "@mui/icons-material/TrendingDown" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+declare module "@mui/icons-material/Undo" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+declare module "@mui/icons-material/Visibility" {
+  import type { SvgIconProps } from "@mui/material/SvgIcon";
+  const value: React.ComponentType<SvgIconProps>;
+  export default value;
+}
+
+declare module "@mui/icons-material/WarningAmber" {
   import type { SvgIconProps } from "@mui/material/SvgIcon";
   const value: React.ComponentType<SvgIconProps>;
   export default value;

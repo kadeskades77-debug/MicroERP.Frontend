@@ -7,7 +7,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   Typography,
@@ -15,22 +14,18 @@ import {
 import { useNavigate, useParams } from "react-router-dom";
 
 import { hasPermission, permissions } from "../../../app/authorization";
-import { useTranslation } from "../../../app/i18n";
-import {
-  DetailRow,
-  LoadingSkeleton,
-  PageError,
-  PageHeader,
-  SectionCard,
-  StatusBadge,
-} from "../../../components";
+import { formatNumber, useTranslation } from "../../../app/i18n";
+import { AccessDenied, DetailRow, LoadingSkeleton, PageError, PageHeader, PageShell, SectionCard, StatusBadge, TableRegion } from "../../../components";
 import { useAuthStore } from "../../auth/store/authStore";
 import { usePayrollDetails } from "../hooks/usePayrollDetails";
-import { PAYROLL_STATUS_KEYS, getPayrollStatusVariant } from "../utils/payrollUtils";
+import { getPayrollStatusKey, getPayrollStatusVariant } from "../utils/payrollUtils";
 
 export function PayrollDetailsPage() {
-  const { id } = useParams<{ id: string }>();
-  const payrollId = Number(id);
+  const { id, payrollId: payrollIdParam } = useParams<{
+    id: string;
+    payrollId: string;
+  }>();
+  const payrollId = Number(id ?? payrollIdParam);
 
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -38,13 +33,13 @@ export function PayrollDetailsPage() {
 
   const canView = hasPermission(currentUser?.permissions, permissions.payroll.view);
 
-  const { data, isLoading, isError, error } = usePayrollDetails(payrollId);
+  const { data, isLoading, isError, error } = usePayrollDetails(payrollId, canView);
 
   const payroll = data?.data;
 
   if (!canView) {
     return (
-      <Box sx={{ maxWidth: 1200 }}>
+      <PageShell maxWidth={1200}>
         <PageHeader
           title={t("payroll.detailsTitle")}
           breadcrumbs={[
@@ -54,21 +49,14 @@ export function PayrollDetailsPage() {
           ]}
         />
         <Card elevation={0} sx={{ border: 1, borderColor: "divider", borderRadius: 3 }}>
-          <Box sx={{ py: 8, textAlign: "center" }}>
-            <Typography variant="h6" sx={{ color: "text.secondary", mb: 1 }}>
-              {t("common.accessDenied")}
-            </Typography>
-            <Typography variant="body2" sx={{ color: "text.secondary" }}>
-              {t("common.noPermission")}
-            </Typography>
-          </Box>
+          <AccessDenied />
         </Card>
-      </Box>
+      </PageShell>
     );
   }
 
   return (
-    <Box sx={{ maxWidth: 1200 }}>
+    <PageShell maxWidth={1200}>
       <PageHeader
         title={t("payroll.detailsTitle")}
         subtitle={payroll?.employeeName}
@@ -106,9 +94,7 @@ export function PayrollDetailsPage() {
             <SectionCard title={t("payroll.employeeInfo")}>
               <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2.5 }}>
                 <DetailRow label={t("payroll.employee")} value={payroll.employeeName} />
-                <DetailRow label={t("payroll.department")} value={payroll.departmentName} />
-                <DetailRow label={t("payroll.position")} value={payroll.positionName} />
-                <DetailRow label={t("payroll.period")} value={payroll.periodName} />
+                <DetailRow label={t("payroll.period")} value={payroll.period} />
               </Box>
             </SectionCard>
 
@@ -116,36 +102,27 @@ export function PayrollDetailsPage() {
               <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2.5 }}>
                 <DetailRow label={t("payroll.status")} value={
                   <StatusBadge
-                    label={t(PAYROLL_STATUS_KEYS[payroll.status] ?? "payroll.statusDraft")}
+                    label={t(getPayrollStatusKey(payroll.status) ?? "payroll.statusDraft")}
                     variant={getPayrollStatusVariant(payroll.status)}
                   />
                 } />
-                <DetailRow label={t("payroll.basicSalary")} value={payroll.basicSalary.toLocaleString()} />
-                <DetailRow label={t("payroll.grossSalary")} value={payroll.grossSalary.toLocaleString()} />
+                <DetailRow label={t("payroll.grossSalary")} value={formatNumber(payroll.grossSalary)} />
                 <DetailRow label={t("payroll.netSalary")} value={
                   <Typography variant="body2" sx={{ fontWeight: 700, color: "primary.main" }}>
-                    {payroll.netSalary.toLocaleString()}
+                    {formatNumber(payroll.netSalary)}
                   </Typography>
                 } />
               </Box>
             </SectionCard>
           </Box>
 
-          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr 1fr" }, gap: 3, mb: 3 }}>
+          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 3, mb: 3 }}>
             <Card elevation={0} sx={{ border: 1, borderColor: "divider", borderRadius: 3, p: 2.5, textAlign: "center" }}>
               <Typography variant="caption" sx={{ color: "text.secondary", textTransform: "uppercase", letterSpacing: "0.05em", fontSize: "0.6875rem" }}>
                 {t("payroll.totalAllowances")}
               </Typography>
               <Typography variant="h5" sx={{ fontWeight: 700, color: "success.main", mt: 0.5 }}>
-                {payroll.totalAllowances.toLocaleString()}
-              </Typography>
-            </Card>
-            <Card elevation={0} sx={{ border: 1, borderColor: "divider", borderRadius: 3, p: 2.5, textAlign: "center" }}>
-              <Typography variant="caption" sx={{ color: "text.secondary", textTransform: "uppercase", letterSpacing: "0.05em", fontSize: "0.6875rem" }}>
-                {t("payroll.totalOvertime")}
-              </Typography>
-              <Typography variant="h5" sx={{ fontWeight: 700, color: "info.main", mt: 0.5 }}>
-                {payroll.totalOvertime.toLocaleString()}
+                {formatNumber(payroll.totalAllowances)}
               </Typography>
             </Card>
             <Card elevation={0} sx={{ border: 1, borderColor: "divider", borderRadius: 3, p: 2.5, textAlign: "center" }}>
@@ -153,33 +130,33 @@ export function PayrollDetailsPage() {
                 {t("payroll.totalDeductions")}
               </Typography>
               <Typography variant="h5" sx={{ fontWeight: 700, color: "error.main", mt: 0.5 }}>
-                {payroll.totalDeductions.toLocaleString()}
+                {formatNumber(payroll.totalDeductions)}
               </Typography>
             </Card>
           </Box>
 
           {payroll.items && payroll.items.length > 0 && (
             <SectionCard title={t("payroll.items")} sx={{ mb: 3 }}>
-              <TableContainer>
+              <TableRegion label={t("payroll.items")}>
                 <Table sx={{ minWidth: { xs: 400, sm: 500 } }}>
                   <TableHead>
                     <TableRow>
                       <TableCell>{t("payroll.itemName")}</TableCell>
-                      <TableCell>{t("payroll.itemSource")}</TableCell>
+                      <TableCell>{t("payrollReports.componentType")}</TableCell>
                       <TableCell align="right">{t("payroll.itemAmount")}</TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {payroll.items.map((item) => (
-                      <TableRow key={item.id}>
+                    {payroll.items.map((item, index) => (
+                      <TableRow key={`${item.salaryComponentId}-${index}`}>
                         <TableCell>
                           <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                            {item.name}
+                            {item.componentName}
                           </Typography>
                         </TableCell>
                         <TableCell>
                           <Chip
-                            label={item.source}
+                            label={item.type}
                             size="small"
                             variant="outlined"
                             sx={{ fontSize: "0.75rem" }}
@@ -194,27 +171,18 @@ export function PayrollDetailsPage() {
                               color: item.amount >= 0 ? "success.main" : "error.main",
                             }}
                           >
-                            {item.amount >= 0 ? "+" : ""}{item.amount.toLocaleString()}
+                            {item.amount >= 0 ? "+" : ""}{formatNumber(item.amount)}
                           </Typography>
                         </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
                 </Table>
-              </TableContainer>
-            </SectionCard>
-          )}
-
-          {(payroll.bankName || payroll.bankAccountNumber) && (
-            <SectionCard title={t("payroll.paymentInfo")}>
-              <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2.5 }}>
-                <DetailRow label={t("payroll.bankName")} value={payroll.bankName ?? "-"} />
-                <DetailRow label={t("payroll.bankAccount")} value={payroll.bankAccountNumber ?? "-"} />
-              </Box>
+              </TableRegion>
             </SectionCard>
           )}
         </>
       )}
-    </Box>
+    </PageShell>
   );
 }

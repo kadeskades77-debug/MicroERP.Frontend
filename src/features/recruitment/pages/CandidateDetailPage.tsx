@@ -1,4 +1,13 @@
-import { Box, Button, Grid, Typography } from "@mui/material";
+import {
+  Button,
+  Grid,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+  Typography,
+} from "@mui/material";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -11,8 +20,11 @@ import {
   EmptyState,
   LoadingSkeleton,
   PageError,
+  PageHeader,
   PageLoading,
+  PageShell,
   SectionCard,
+  TableRegion,
 } from "../../../components";
 import { useAuthStore } from "../../auth/store/authStore";
 import {
@@ -78,9 +90,9 @@ export function CandidateDetailPage() {
 
   if (isError || !data?.data) {
     return (
-      <Box sx={{ maxWidth: 1400 }}>
+      <PageShell width="list">
         <PageError message={error?.message ?? t("recruitment.common.loadError")} />
-      </Box>
+      </PageShell>
     );
   }
 
@@ -105,61 +117,44 @@ export function CandidateDetailPage() {
   }
 
   return (
-    <Box sx={{ maxWidth: 1400 }}>
-      <Box
-        sx={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "flex-start",
-          gap: 2,
-          flexWrap: "wrap",
-          mb: 3,
-        }}
-      >
-        <Box>
-          <Typography variant="h4" sx={{ fontWeight: 700 }}>
-            {candidate.fullName}
-          </Typography>
-          <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.5 }}>
-            {candidate.currentTitle ?? t("recruitment.candidates.detailsSubtitle")}
-          </Typography>
-        </Box>
-        <Box
-          sx={{
-            display: "flex",
-            gap: 1,
-            flexWrap: "wrap",
-            marginInlineStart: "auto",
-          }}
-        >
-          <Button
-            variant="outlined"
-            onClick={() => navigate("/recruitment/candidates")}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
-          >
-            {t("recruitment.common.backToList")}
-          </Button>
-          {canUpdate && (
+    <PageShell width="list">
+      <PageHeader
+        title={candidate.fullName}
+        subtitle={
+          candidate.currentTitle ?? t("recruitment.candidates.detailsSubtitle")
+        }
+        breadcrumbs={breadcrumbs}
+        actions={
+          <>
             <Button
               variant="outlined"
-              onClick={() =>
-                navigate(`/recruitment/candidates/${candidateId}/edit`)
-              }
+              onClick={() => navigate("/recruitment/candidates")}
+              sx={{ color: "text.secondary" }}
             >
-              {t("recruitment.common.edit")}
+              {t("recruitment.common.backToList")}
             </Button>
-          )}
-          {canDelete && (
-            <Button
-              variant="outlined"
-              color="error"
-              onClick={() => setDeleteOpen(true)}
-            >
-              {t("recruitment.candidates.delete")}
-            </Button>
-          )}
-        </Box>
-      </Box>
+            {canUpdate && (
+              <Button
+                variant="outlined"
+                onClick={() =>
+                  navigate(`/recruitment/candidates/${candidateId}/edit`)
+                }
+              >
+                {t("recruitment.common.edit")}
+              </Button>
+            )}
+            {canDelete && (
+              <Button
+                variant="outlined"
+                color="error"
+                onClick={() => setDeleteOpen(true)}
+              >
+                {t("recruitment.candidates.delete")}
+              </Button>
+            )}
+          </>
+        }
+      />
 
       <SectionCard
         title={t("recruitment.candidates.sectionProfile")}
@@ -308,52 +303,45 @@ export function CandidateDetailPage() {
         {!applicationsQuery.isLoading &&
           !applicationsQuery.isError &&
           applications.length > 0 && (
-            <Box sx={{ overflowX: "auto" }}>
-              <Box
-                component="table"
-                sx={{
-                  width: "100%",
-                  borderCollapse: "collapse",
-                  minWidth: 560,
-                }}
-              >
-                <thead>
-                  <tr>
-                    <th align="left">
-                      {t("recruitment.applications.vacancy")}
-                    </th>
-                    <th align="left">
+            <TableRegion label={t("recruitment.applications.title")}>
+              <Table sx={{ width: "100%", minWidth: 560 }}>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>{t("recruitment.applications.vacancy")}</TableCell>
+                    <TableCell>
                       {t("recruitment.applications.statusColumn")}
-                    </th>
-                    <th align="left">
+                    </TableCell>
+                    <TableCell>
                       {t("recruitment.applications.appliedOn")}
-                    </th>
-                    <th align="right">{t("recruitment.common.actions")}</th>
-                  </tr>
-                </thead>
-                <tbody>
+                    </TableCell>
+                    <TableCell sx={{ textAlign: "end" }}>
+                      {t("recruitment.common.actions")}
+                    </TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
                   {applications.map((application) => (
-                    <tr key={application.id}>
-                      <td align="left">
+                    <TableRow key={application.id}>
+                      <TableCell>
                         <Typography variant="body2" sx={{ fontWeight: 500 }}>
                           {application.vacancyTitle ?? "—"}
                         </Typography>
-                      </td>
-                      <td align="left">
+                      </TableCell>
+                      <TableCell>
                         <RecruitmentStatusBadge
                           kind="application"
                           value={application.status}
                         />
-                      </td>
-                      <td align="left">
+                      </TableCell>
+                      <TableCell>
                         <Typography
                           variant="body2"
                           sx={{ color: "text.secondary" }}
                         >
                           {formatRecruitmentDate(application.appliedOn, language)}
                         </Typography>
-                      </td>
-                      <td align="right">
+                      </TableCell>
+                      <TableCell sx={{ textAlign: "end" }}>
                         <Button
                           size="small"
                           onClick={() =>
@@ -364,12 +352,12 @@ export function CandidateDetailPage() {
                         >
                           {t("recruitment.common.view")}
                         </Button>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </Box>
-            </Box>
+                </TableBody>
+              </Table>
+            </TableRegion>
           )}
       </SectionCard>
 
@@ -384,6 +372,6 @@ export function CandidateDetailPage() {
         onConfirm={handleDeleteConfirm}
         onCancel={() => setDeleteOpen(false)}
       />
-    </Box>
+    </PageShell>
   );
 }

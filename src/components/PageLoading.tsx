@@ -4,13 +4,19 @@ import {
   Typography,
 } from "@mui/material";
 
+import { useTranslation } from "../app/i18n";
+
 interface PageLoadingProps {
   message?: string;
 }
 
 export function PageLoading({ message }: PageLoadingProps) {
+  const { t } = useTranslation();
+
   return (
     <Box
+      role="status"
+      aria-live="polite"
       sx={{
         display: "flex",
         flexDirection: "column",
@@ -22,16 +28,15 @@ export function PageLoading({ message }: PageLoadingProps) {
     >
       <CircularProgress
         size={32}
+        aria-hidden="true"
         sx={{ color: "primary.main" }}
       />
-      {message && (
-        <Typography
-          variant="body2"
-          color="text.secondary"
-        >
-          {message}
-        </Typography>
-      )}
+      <Typography
+        variant="body2"
+        color="text.secondary"
+      >
+        {message ?? t("common.loading")}
+      </Typography>
     </Box>
   );
 }

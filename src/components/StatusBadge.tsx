@@ -1,5 +1,7 @@
 import { Chip, type ChipProps } from "@mui/material";
 
+import { componentTokens } from "../app/theme/tokens";
+
 type BadgeVariant = "active" | "warning" | "danger" | "info" | "default" | "success";
 
 interface StatusBadgeProps {
@@ -30,8 +32,9 @@ export function StatusBadge({
       color={style.color}
       size={size}
       sx={{
-        fontWeight: 500,
-        fontSize: "0.75rem",
+        fontWeight: componentTokens.badge.fontWeight,
+        fontSize: `${componentTokens.badge.fontSize}px`,
+        borderRadius: `${componentTokens.badge.radius}px`,
         height: 24,
       }}
     />

@@ -7,7 +7,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   Tooltip,
@@ -15,7 +14,7 @@ import {
   useMediaQuery,
   useTheme,
 } from "@mui/material";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { hasPermission, permissions } from "../../../../app/authorization";
@@ -23,12 +22,16 @@ import { useTranslation } from "../../../../app/i18n";
 import { useSnackbar } from "../../../../app/providers/SnackbarContext";
 import { useAuthStore } from "../../../auth/store/authStore";
 import {
+  AccessDenied,
   ConfirmDialog,
   EmptyState,
   LoadingSkeleton,
   PageError,
   PageHeader,
+  PageShell,
+  TableRegion,
 } from "../../../../components";
+import { rowKeyboardProps } from "../../../../components/tableRowKeyboard";
 import { useDeleteSalaryComponent } from "../hooks/useDeleteSalaryComponent";
 import { useSalaryComponents } from "../hooks/useSalaryComponents";
 import {
@@ -57,19 +60,16 @@ export function SalaryComponentListPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const theme = useTheme();
+  const tableTitleId = useId();
   const { showError, showSuccess } = useSnackbar();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
   const { currentUser } = useAuthStore();
   const deleteComponent = useDeleteSalaryComponent();
 
-  const { data, isLoading, isError, error } = useSalaryComponents();
-
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [componentToDelete, setComponentToDelete] = useState<{
-    id: number;
-    name: string;
-  } | null>(null);
-
+  const canView = hasPermission(
+    currentUser?.permissions,
+    permissions.payroll.view,
+  );
   const canCreate = hasPermission(
     currentUser?.permissions,
     permissions.payroll.create,
@@ -78,6 +78,14 @@ export function SalaryComponentListPage() {
     currentUser?.permissions,
     permissions.payroll.delete,
   );
+
+  const { data, isLoading, isError, error } = useSalaryComponents(canView);
+
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [componentToDelete, setComponentToDelete] = useState<{
+    id: number;
+    name: string;
+  } | null>(null);
 
   const components = data?.data ?? [];
 
@@ -112,9 +120,27 @@ export function SalaryComponentListPage() {
     setComponentToDelete(null);
   }
 
+  if (!canView) {
+    return (
+      <PageShell>
+        <PageHeader
+          titleId={tableTitleId}
+          title={t("salaryComponent.title")}
+          subtitle={t("salaryComponent.subtitle")}
+          breadcrumbs={[
+            { label: t("common.home"), to: "/dashboard" },
+            { label: t("salaryComponent.title") },
+          ]}
+        />
+        <AccessDenied />
+      </PageShell>
+    );
+  }
+
   return (
-    <Box sx={{ maxWidth: 1400 }}>
+    <PageShell>
       <PageHeader
+        titleId={tableTitleId}
         title={t("salaryComponent.title")}
         subtitle={t("salaryComponent.subtitle")}
         breadcrumbs={[
@@ -168,7 +194,7 @@ export function SalaryComponentListPage() {
         )}
 
         {!isLoading && !isError && components.length > 0 && (
-          <TableContainer sx={{ overflowX: "auto" }}>
+          <TableRegion labelId={tableTitleId}>
             <Table
               size={isMobile ? "small" : "medium"}
               sx={{ minWidth: { xs: 600, sm: 900 } }}
@@ -201,6 +227,9 @@ export function SalaryComponentListPage() {
                     key={comp.id}
                     hover
                     sx={{ cursor: "pointer" }}
+                    {...rowKeyboardProps(() =>
+                      navigate(`/payroll/salary-components/${comp.id}/edit`),
+                    )}
                     onClick={() =>
                       navigate(`/payroll/salary-components/${comp.id}/edit`)
                     }
@@ -230,15 +259,25 @@ export function SalaryComponentListPage() {
                     )}
                     <TableCell>
                       <Chip
-                        label={t(TYPE_LABELS[comp.type] ?? "")}
-                        color={TYPE_COLORS[comp.type] ?? "default"}
+                        label={t(
+                          comp.type != null ? TYPE_LABELS[comp.type] ?? "" : "",
+                        )}
+                        color={
+                          comp.type != null
+                            ? TYPE_COLORS[comp.type] ?? "default"
+                            : "default"
+                        }
                         size="small"
                         variant="outlined"
                       />
                     </TableCell>
                     <TableCell>
                       <Typography variant="body2">
-                        {t(CALC_LABELS[comp.calculationType] ?? "")}
+                        {t(
+                          comp.calculationType != null
+                            ? CALC_LABELS[comp.calculationType] ?? ""
+                            : "",
+                        )}
                       </Typography>
                     </TableCell>
                     {!isMobile && (
@@ -309,7 +348,7 @@ export function SalaryComponentListPage() {
                 ))}
               </TableBody>
             </Table>
-          </TableContainer>
+          </TableRegion>
         )}
       </Card>
 
@@ -324,6 +363,6 @@ export function SalaryComponentListPage() {
         onConfirm={handleDeleteConfirm}
         onCancel={handleDeleteCancel}
       />
-    </Box>
+    </PageShell>
   );
 }

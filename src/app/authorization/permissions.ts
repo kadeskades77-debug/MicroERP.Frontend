@@ -24,6 +24,11 @@ export const permissions = {
     approvalApprove: "HR.EmployeeLeaveApproval.Approve",
     approvalReject: "HR.EmployeeLeaveApproval.Reject",
     balanceView: "HR.EmployeeLeaveBalance.View",
+    balanceCreate: "HR.EmployeeLeaveBalance.Create",
+    balanceUpdate: "HR.EmployeeLeaveBalance.Update",
+    balanceDelete: "HR.EmployeeLeaveBalance.Delete",
+    carryForwardApprove: "LeaveBalance.CarryForward.Approve",
+    myBalance: "Leave.MyBalance",
     specialLeaveView: "HR.EmployeeSpecialLeave.View",
     specialLeaveCreate: "HR.EmployeeSpecialLeave.Create",
     specialLeaveCancel: "HR.EmployeeSpecialLeave.Cancel",
@@ -34,6 +39,7 @@ export const permissions = {
     view: "HR.Attendance.View",
     create: "HR.Attendance.Create",
     update: "HR.Attendance.Update",
+    delete: "HR.Attendance.Delete",
     export: "HR.Attendance.Export",
     checkIn: "HR.Attendance.CheckIn",
     checkOut: "HR.Attendance.CheckOut",
@@ -41,6 +47,10 @@ export const permissions = {
     correctionCreate: "HR.AttendanceCorrection.Create",
     correctionApprovalApprove: "HR.AttendanceCorrectionApproval.Approve",
     correctionApprovalReject: "HR.AttendanceCorrectionApproval.Reject",
+  },
+  attendancePerformance: {
+    view: "HR.AttendancePerformance.View",
+    create: "HR.AttendancePerformance.Create",
   },
   workSchedule: {
     view: "HR.WorkSchedule.View",
@@ -69,6 +79,11 @@ export const permissions = {
     approvalApprove: "HR.PayrollApproval.Approve",
     approvalReject: "HR.PayrollApproval.Reject",
     paymentPay: "HR.PayrollPayment.Pay",
+    myPayslips: "Payroll.MyPayslip",
+  },
+  bankDetails: {
+    view: "HR.Payroll.BankDetails.View",
+    export: "HR.Payroll.BankDetails.Export",
   },
   payrollLoan: {
     view: "HR.PayrollLoan.View",
@@ -77,6 +92,7 @@ export const permissions = {
     cancel: "HR.PayrollLoan.Cancel",
     suspend: "HR.PayrollLoan.Suspend",
     resume: "HR.PayrollLoan.Resume",
+    approve: "HR.PayrollLoan.Approve",
   },
   overtime: {
     view: "HR.Overtime.View",
@@ -93,6 +109,7 @@ export const permissions = {
     delete: "HR.EmployeeEvaluation.Delete",
     submit: "HR.EmployeeEvaluation.Submit",
     export: "HR.EmployeeEvaluation.Export",
+    selfEvaluate: "HR.EmployeeEvaluation.SelfEvaluate",
     approvalApprove: "HR.EmployeeEvaluationApproval.Approve",
     approvalReject: "HR.EmployeeEvaluationApproval.Reject",
   },
@@ -100,6 +117,7 @@ export const permissions = {
     viewProfile: "Profile.ViewProfile",
     attendanceMy: "Attendance.My",
     changePassword: "Profile.ChangePassword",
+    myActivity: "Profile.MyActivity",
   },
   employeeDocuments: {
     view: "EmployeeDocuments.View",
@@ -107,10 +125,18 @@ export const permissions = {
     update: "EmployeeDocuments.Update",
     delete: "EmployeeDocuments.Delete",
   },
+  employeeBankAccount: {
+    view: "HR.EmployeeBankAccount.View",
+    create: "HR.EmployeeBankAccount.Create",
+    update: "HR.EmployeeBankAccount.Update",
+    delete: "HR.EmployeeBankAccount.Delete",
+    my: "BankAccount.My",
+  },
   identity: {
     userView: "Identity.User.View",
     userRegister: "Identity.User.Register",
     userChangeEmail: "Identity.User.ChangeEmail",
+    userChangeUserName: "Identity.User.ChangeUserName",
     userDelete: "Identity.User.Delete",
     userPasswordReset: "Identity.UserPassword.Reset",
     userLockLock: "Identity.UserLock.Lock",
@@ -144,6 +170,7 @@ export const permissions = {
   },
   ticket: {
     view: "Ticket.View",
+    viewAll: "Ticket.ViewAll",
     create: "Ticket.Create",
     update: "Ticket.Update",
     delete: "Ticket.Delete",
@@ -171,6 +198,24 @@ export const permissions = {
     attachmentDelete: "TicketAttachment.Delete",
     historyView: "TicketHistory.View",
   },
+  leavePolicy: {
+    view: "HR.LeavePolicy.View",
+    create: "HR.LeavePolicy.Create",
+    update: "HR.LeavePolicy.Update",
+    delete: "HR.LeavePolicy.Delete",
+  },
+  overtimePolicy: {
+    view: "HR.OvertimePolicy.View",
+    create: "HR.OvertimePolicy.Create",
+    update: "HR.OvertimePolicy.Update",
+    delete: "HR.OvertimePolicy.Delete",
+  },
+  payrollPolicy: {
+    view: "HR.PayrollPolicy.View",
+    create: "HR.PayrollPolicy.Create",
+    update: "HR.PayrollPolicy.Update",
+    delete: "HR.PayrollPolicy.Delete",
+  },
   recruitment: {
     jobVacancy: {
       view: "Recruitment.JobVacancy.View",
@@ -189,7 +234,6 @@ export const permissions = {
     jobApplication: {
       view: "Recruitment.JobApplication.View",
       apply: "Recruitment.JobApplication.Apply",
-      update: "Recruitment.JobApplication.Update",
       withdraw: "Recruitment.JobApplication.Withdraw",
       reject: "Recruitment.JobApplication.Reject",
       screen: "Recruitment.JobApplication.Screen",
@@ -227,11 +271,17 @@ export const permissions = {
   audit: {
     view: "Audit.View",
   },
+  superAdmin: {
+    promote: "SuperAdmin.Promote",
+    managePromoters: "SuperAdmin.ManagePromoters",
+  },
 } as const;
 
 export type PermissionGroup = typeof permissions;
+
 type RecursivePermissionValues<T> = {
   [K in keyof T]: T[K] extends string ? T[K] : RecursivePermissionValues<T[K]>;
 }[keyof T];
 
 export type PermissionValue = RecursivePermissionValues<PermissionGroup>;
+

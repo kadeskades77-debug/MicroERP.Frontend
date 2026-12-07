@@ -7,39 +7,48 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   Typography,
+  useMediaQuery,
+  useTheme,
 } from "@mui/material";
+import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-import { hasPermission, permissions } from "../../../app/authorization";
+import {
+  hasPermission,
+  permissions,
+  useHasPermission,
+} from "../../../app/authorization";
 import { useTranslation } from "../../../app/i18n";
 import { useAuthStore } from "../../auth/store/authStore";
 import {
+  EmptyState,
+  LoadingSkeleton,
   PageError,
   PageHeader,
   PageLoading,
+  PageShell,
   SectionCard,
   StatusBadge,
   DetailRow,
+  TableRegion,
 } from "../../../components";
+import { EmployeeAvatar } from "../../employee/components/EmployeeAvatar";
+import { useEmployees } from "../../employee/hooks/useEmployees";
+import {
+  getEmployeeStatusLabel,
+  getEmployeeStatusVariant,
+} from "../../employee/utils/employeeStatus";
 import { useDepartment } from "../hooks/useDepartment";
 import { AssignManagerDialog } from "../components/AssignManagerDialog";
 import { TransferManagerDialog } from "../components/TransferManagerDialog";
 import { AssignDepartmentWorkScheduleDialog } from "../components/AssignDepartmentWorkScheduleDialog";
-import { getLocalizedName } from "../types/department.types";
-import { useState } from "react";
-
-function getInitials(name: string) {
-  return name
-    .split(" ")
-    .map((n) => n[0])
-    .join("")
-    .toUpperCase()
-    .slice(0, 2);
-}
+import {
+  getLocalizedName,
+  type DepartmentDetailDto,
+} from "../types/department.types";
 
 export function DepartmentDetailPage() {
   const { t, language } = useTranslation();
@@ -78,7 +87,7 @@ export function DepartmentDetailPage() {
   }
 
   return (
-    <Box sx={{ maxWidth: 1000 }}>
+    <PageShell width="detail">
       <PageHeader
         title={getLocalizedName(department, language)}
         subtitle={department.code}
@@ -92,7 +101,7 @@ export function DepartmentDetailPage() {
             <Button
               variant="outlined"
               onClick={() => navigate("/admin/departments")}
-              sx={{ borderColor: "divider", color: "text.secondary" }}
+              sx={{ color: "text.secondary" }}
             >
               {t("department.back")}
             </Button>
@@ -172,7 +181,10 @@ export function DepartmentDetailPage() {
                 flexWrap: "wrap",
               }}
             >
-              <Typography variant="h5" sx={{ fontWeight: 700 }}>
+              <Typography
+                variant="h5"
+                sx={{ fontWeight: 700, overflowWrap: "anywhere" }}
+              >
                 {getLocalizedName(department, language)}
               </Typography>
               <StatusBadge
@@ -232,64 +244,14 @@ export function DepartmentDetailPage() {
       </SectionCard>
 
       {department.employeeCount > 0 && (
-        <SectionCard title={t("department.employees")} sx={{ mb: 3 }}>
-          <TableContainer>
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell>{t("department.employeeCount")}</TableCell>
-                  <TableCell>{t("department.manager")}</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                <TableRow>
-                  <TableCell>
-                    <Chip
-                      label={`${department.employeeCount} ${t("department.employees")}`}
-                      size="small"
-                      color="primary"
-                      variant="outlined"
-                    />
-                  </TableCell>
-                  <TableCell>
-                    {department.managerName ? (
-                      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                        <Avatar
-                          sx={{
-                            width: 28,
-                            height: 28,
-                            fontSize: "0.7rem",
-                            fontWeight: 600,
-                            bgcolor: "primary.light",
-                            color: "primary.dark",
-                          }}
-                        >
-                          {getInitials(department.managerName)}
-                        </Avatar>
-                        <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                          {department.managerName}
-                        </Typography>
-                      </Box>
-                    ) : (
-                      <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                        — {t("department.noManager")}
-                      </Typography>
-                    )}
-                  </TableCell>
-                </TableRow>
-              </TableBody>
-            </Table>
-          </TableContainer>
-        </SectionCard>
+        <DepartmentEmployeesSection department={department} />
       )}
 
       {department.employeeCount > 0 && (
-        <SectionCard sx={{ mb: 3 }}>
-          <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 2 }}>
-            <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
-              {t("employee.workSchedule")}
-            </Typography>
-            {canUpdate && (
+        <SectionCard
+          title={t("employee.workSchedule")}
+          action={
+            canUpdate ? (
               <Button
                 size="small"
                 variant="outlined"
@@ -297,8 +259,10 @@ export function DepartmentDetailPage() {
               >
                 {t("employee.changeWorkSchedule")}
               </Button>
-            )}
-          </Box>
+            ) : undefined
+          }
+          sx={{ mb: 3 }}
+        >
           <Typography variant="body2" sx={{ color: "text.secondary" }}>
             {t("department.workScheduleDescription")}
           </Typography>
@@ -333,6 +297,136 @@ export function DepartmentDetailPage() {
           onClose={() => setTransferManagerOpen(false)}
         />
       )}
-    </Box>
+    </PageShell>
+  );
+}
+
+function DepartmentEmployeesSection({
+  department,
+}: {
+  department: DepartmentDetailDto;
+}) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
+  const canViewEmployees = useHasPermission(permissions.employee.view);
+
+  const { data, isLoading, isError, error } = useEmployees({
+    search: department.nameEn,
+    searchBy: "Department",
+  });
+
+  if (!canViewEmployees) {
+    return null;
+  }
+
+  const employees = (data?.data ?? []).filter(
+    (emp) => emp.departmentCode === department.code,
+  );
+
+  return (
+    <SectionCard title={t("department.employees")} sx={{ mb: 3 }}>
+      {isLoading && <LoadingSkeleton rows={4} columns={3} />}
+
+      {isError && (
+        <Box sx={{ py: 2 }}>
+          <PageError message={error?.message ?? t("department.loadError")} />
+        </Box>
+      )}
+
+      {!isLoading && !isError && employees.length === 0 && (
+        <EmptyState title={t("employee.noEmployees")} />
+      )}
+
+      {!isLoading && !isError && employees.length > 0 && (
+        <TableRegion label={t("department.employees")}>
+          <Table size="small" sx={{ minWidth: { xs: 400, sm: 560 } }}>
+            <TableHead>
+              <TableRow>
+                <TableCell sx={{ width: { xs: "auto", md: "50%" } }}>
+                  {t("employee.fullName")}
+                </TableCell>
+                {!isMobile && (
+                  <TableCell sx={{ width: "30%" }}>
+                    {t("employee.positionName")}
+                  </TableCell>
+                )}
+                <TableCell sx={{ width: { xs: 110, md: 140 } }}>
+                  {t("employee.status")}
+                </TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {employees.map((emp) => (
+                <TableRow key={emp.id} hover>
+                  <TableCell>
+                    <Box
+                      sx={{ display: "flex", alignItems: "center", gap: 1.5 }}
+                    >
+                      <EmployeeAvatar
+                        employeeId={emp.id}
+                        fullName={emp.fullName}
+                      />
+                      <Box sx={{ minWidth: 0 }}>
+                        <Box
+                          sx={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 1,
+                            flexWrap: "wrap",
+                          }}
+                        >
+                          <Typography
+                            variant="body2"
+                            sx={{ fontWeight: 600, lineHeight: 1.3 }}
+                          >
+                            {emp.fullName}
+                          </Typography>
+                          {emp.id === department.managerEmployeeId && (
+                            <Chip
+                              label={t("department.manager")}
+                              size="small"
+                              color="primary"
+                              variant="outlined"
+                            />
+                          )}
+                        </Box>
+                        <Typography
+                          variant="caption"
+                          sx={{
+                            color: "text.secondary",
+                            fontSize: "0.75rem",
+                          }}
+                        >
+                          {emp.userName}
+                        </Typography>
+                      </Box>
+                    </Box>
+                  </TableCell>
+
+                  {!isMobile && (
+                    <TableCell>
+                      <Typography
+                        variant="body2"
+                        sx={{ color: "text.secondary" }}
+                      >
+                        {emp.positionName ?? "—"}
+                      </Typography>
+                    </TableCell>
+                  )}
+
+                  <TableCell>
+                    <StatusBadge
+                      label={getEmployeeStatusLabel(emp.status, t)}
+                      variant={getEmployeeStatusVariant(emp.status)}
+                    />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableRegion>
+      )}
+    </SectionCard>
   );
 }

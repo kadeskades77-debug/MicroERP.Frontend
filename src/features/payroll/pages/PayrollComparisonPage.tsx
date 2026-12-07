@@ -1,16 +1,20 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 
 import CompareArrows from "@mui/icons-material/CompareArrows";
 import Add from "@mui/icons-material/Add";
 import Remove from "@mui/icons-material/Remove";
 import ChangeCircle from "@mui/icons-material/ChangeCircle";
-import RemoveCircleOutline from "@mui/icons-material/RemoveCircleOutline";
+import FileDownload from "@mui/icons-material/FileDownload";
+import PictureAsPdf from "@mui/icons-material/PictureAsPdf";
+import RemoveCircleOutline from "@mui/icons-material/RemoveCircleOutlineOutlined";
+import Refresh from "@mui/icons-material/Refresh";
 import Search from "@mui/icons-material/Search";
 import {
   Box,
   Button,
   Card,
   Chip,
+  CircularProgress,
   Collapse,
   FormControl,
   IconButton,
@@ -20,7 +24,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   Typography,
@@ -32,18 +35,30 @@ import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp";
 
 import { hasPermission, permissions } from "../../../app/authorization";
 import { useTranslation } from "../../../app/i18n";
+import { useSnackbar } from "../../../app/providers/SnackbarContext";
 import {
+  AccessDenied,
   EmptyState,
+  FilterBar,
   LoadingSkeleton,
   PageError,
   PageHeader,
+  PageShell,
+  TableRegion,
 } from "../../../components";
+import { rowKeyboardProps } from "../../../components/tableRowKeyboard";
 import { useAuthStore } from "../../auth/store/authStore";
 import { useDepartmentLookup } from "../../employee/hooks/useDepartmentLookup";
+import { getApiErrorMessage, getApiErrorMessageAsync } from "../../../services/api/apiError";
+import { getLookupFilterState, LookupFilterNotices } from "../components/LookupFilterNotices";
 import { usePayrollPeriods } from "../hooks/usePayrollPeriods";
 import { usePayrollComparison } from "../hooks/usePayrollComparison";
 import type { PayrollComparisonEmployeeDto, ComparisonStatus } from "../types/payroll.types";
 import { formatCurrency } from "../utils/payrollUtils";
+import {
+  handleExportComparisonExcel,
+  handleExportComparisonPdf,
+} from "../utils/exportPayrollReports";
 
 function formatVariance(value: number): string {
   const sign = value > 0 ? "+" : "";
@@ -80,9 +95,19 @@ function EmployeeRow({ emp, basePeriodName, comparisonPeriodName }: {
 
   return (
     <>
-      <TableRow hover sx={{ cursor: "pointer" }} onClick={() => setExpanded(!expanded)}>
+      <TableRow
+        hover
+        sx={{ cursor: "pointer" }}
+        onClick={() => setExpanded(!expanded)}
+        {...rowKeyboardProps(() => setExpanded(!expanded))}
+        aria-expanded={expanded}
+      >
         <TableCell>
-          <IconButton size="small" aria-label={expanded ? t("common.collapse") : t("common.expand")}>
+          <IconButton
+            size="small"
+            aria-label={expanded ? t("common.collapse") : t("common.expand")}
+            aria-expanded={expanded}
+          >
             {expanded ? <KeyboardArrowUpIcon /> : <KeyboardArrowDownIcon />}
           </IconButton>
         </TableCell>
@@ -133,7 +158,7 @@ function EmployeeRow({ emp, basePeriodName, comparisonPeriodName }: {
       <TableRow>
         <TableCell sx={{ py: 0 }} colSpan={8}>
           <Collapse in={expanded} timeout="auto" unmountOnExit>
-            <Box sx={{ py: 2, pl: 6, pr: 2 }}>
+            <Box sx={{ py: 2, ps: 6, pe: 2 }}>
               <Typography variant="subtitle2" sx={{ mb: 1, color: "text.secondary" }}>
                 {t("payroll.comparison.detailedBreakdown")}
               </Typography>
@@ -186,14 +211,18 @@ export function PayrollComparisonPage() {
   const { t } = useTranslation();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
+  const aggregateTitleId = useId();
+  const employeeTitleId = useId();
+  const { showError, showSuccess } = useSnackbar();
   const { currentUser } = useAuthStore();
 
   const canView = hasPermission(currentUser?.permissions, permissions.payroll.view);
+  const canViewDepartments = hasPermission(currentUser?.permissions, permissions.department.view);
 
-  const { data: periodsData } = usePayrollPeriods();
-  const periods = periodsData?.data ?? [];
-  const { data: departmentData } = useDepartmentLookup();
-  const departments = departmentData?.data ?? [];
+  const periodsQuery = usePayrollPeriods({ enabled: canView });
+  const periods = periodsQuery.data?.data ?? [];
+  const departmentLookup = useDepartmentLookup();
+  const departments = departmentLookup.data?.data ?? [];
 
   const [basePeriodId, setBasePeriodId] = useState<string>("");
   const [comparisonPeriodId, setComparisonPeriodId] = useState<string>("");
@@ -212,8 +241,60 @@ export function PayrollComparisonPage() {
     [appliedBasePeriodId, appliedComparisonPeriodId, appliedDepartmentId],
   );
 
-  const { data, isLoading, isError, error: errorObj } = usePayrollComparison(filter);
+  const {
+    data,
+    isLoading,
+    isFetching,
+    isError,
+    error: errorObj,
+    refetch,
+  } = usePayrollComparison(filter, canView);
   const result = data?.data;
+
+  const [exporting, setExporting] = useState(false);
+
+  const canExport =
+    appliedBasePeriodId !== 0 &&
+    appliedComparisonPeriodId !== 0 &&
+    data !== undefined &&
+    !isError;
+
+  const canRefresh =
+    appliedBasePeriodId !== 0 && appliedComparisonPeriodId !== 0;
+
+  async function handleExportXlsx() {
+    if (exporting || !canExport) return;
+    if (!result || result.employeeComparisons.length === 0) {
+      showError(t("payrollReports.noRecordsForExport"));
+      return;
+    }
+    setExporting(true);
+    try {
+      await handleExportComparisonExcel(filter);
+      showSuccess(t("payrollReports.exportSuccess"));
+    } catch (error) {
+      showError(await getApiErrorMessageAsync(error, t("payrollReports.exportFailed")));
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function handleExportPdf() {
+    if (exporting || !canExport) return;
+    if (!result || result.employeeComparisons.length === 0) {
+      showError(t("payrollReports.noRecordsForExport"));
+      return;
+    }
+    setExporting(true);
+    try {
+      await handleExportComparisonPdf(filter);
+      showSuccess(t("payrollReports.exportSuccess"));
+    } catch (error) {
+      showError(await getApiErrorMessageAsync(error, t("payrollReports.exportFailed")));
+    } finally {
+      setExporting(false);
+    }
+  }
 
   const samePeriodSelected = basePeriodId !== "" && basePeriodId === comparisonPeriodId;
   const canApply = basePeriodId !== "" && comparisonPeriodId !== "" && !samePeriodSelected;
@@ -236,7 +317,7 @@ export function PayrollComparisonPage() {
 
   if (!canView) {
     return (
-      <Box sx={{ maxWidth: 1400 }}>
+      <PageShell>
         <PageHeader
           title={t("payroll.comparison.title")}
           breadcrumbs={[
@@ -245,13 +326,13 @@ export function PayrollComparisonPage() {
             { label: t("payroll.comparison.title") },
           ]}
         />
-        <EmptyState title={t("common.accessDenied")} description={t("common.noPermission")} />
-      </Box>
+        <AccessDenied />
+      </PageShell>
     );
   }
 
   return (
-    <Box sx={{ maxWidth: 1400 }}>
+    <PageShell>
       <PageHeader
         title={t("payroll.comparison.title")}
         subtitle={t("payroll.comparison.subtitle")}
@@ -260,6 +341,42 @@ export function PayrollComparisonPage() {
           { label: t("payroll.periodsTitle"), to: "/payroll/periods" },
           { label: t("payroll.comparison.title") },
         ]}
+        actions={
+          <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={<Refresh />}
+              onClick={() => void refetch()}
+              disabled={isFetching || !canRefresh}
+              aria-busy={isFetching}
+              aria-label={t("common.refresh")}
+            >
+              {t("common.refresh")}
+            </Button>
+            <Button
+              variant="outlined"
+              size="small"
+              aria-busy={exporting}
+              startIcon={exporting ? <CircularProgress size={16} /> : <FileDownload />}
+              onClick={handleExportXlsx}
+              disabled={exporting || !canExport}
+            >
+              {t("payrollReports.exportExcel")}
+            </Button>
+            <Button
+              variant="outlined"
+              size="small"
+              color="error"
+              aria-busy={exporting}
+              startIcon={exporting ? <CircularProgress size={16} /> : <PictureAsPdf />}
+              onClick={handleExportPdf}
+              disabled={exporting || !canExport}
+            >
+              {t("payrollReports.exportPdf")}
+            </Button>
+          </Box>
+        }
       />
 
       {/* ── Period Selection ── */}
@@ -267,16 +384,30 @@ export function PayrollComparisonPage() {
         elevation={0}
         sx={{ border: 1, borderColor: "divider", borderRadius: 3, mb: 2 }}
       >
-        <Box
-          sx={{
-            display: "flex",
-            gap: 1.5,
-            p: 2.5,
-            borderBottom: 1,
-            borderColor: "divider",
-            flexWrap: "wrap",
-            alignItems: "center",
-          }}
+        <FilterBar
+          sx={{ alignItems: "center" }}
+          label={t("payroll.comparison.title")}
+          actions={
+            <>
+              <Button
+                variant="outlined"
+                size="small"
+                onClick={handleResetFilters}
+                sx={{ color: "text.secondary" }}
+              >
+                {t("common.clear")}
+              </Button>
+              <Button
+                variant="contained"
+                size="small"
+                onClick={handleApplyFilters}
+                startIcon={<Search />}
+                disabled={!canApply}
+              >
+                {t("common.apply")}
+              </Button>
+            </>
+          }
         >
           <FormControl size="small" sx={{ minWidth: 160 }}>
             <InputLabel>{t("payroll.comparison.basePeriod")}</InputLabel>
@@ -287,6 +418,9 @@ export function PayrollComparisonPage() {
               sx={{ backgroundColor: "background.default" }}
             >
               <MenuItem value="">{t("payroll.comparison.selectPeriod")}</MenuItem>
+              {periodsQuery.isSuccess && periods.length === 0 && (
+                <MenuItem disabled>{t("common.noData")}</MenuItem>
+              )}
               {periods.map((p) => (
                 <MenuItem key={p.id} value={String(p.id)}>
                   {p.startDate} - {p.endDate}
@@ -304,6 +438,9 @@ export function PayrollComparisonPage() {
               sx={{ backgroundColor: "background.default" }}
             >
               <MenuItem value="">{t("payroll.comparison.selectPeriod")}</MenuItem>
+              {periodsQuery.isSuccess && periods.length === 0 && (
+                <MenuItem disabled>{t("common.noData")}</MenuItem>
+              )}
               {periods.map((p) => (
                 <MenuItem key={p.id} value={String(p.id)}>
                   {p.startDate} - {p.endDate}
@@ -321,6 +458,9 @@ export function PayrollComparisonPage() {
               sx={{ backgroundColor: "background.default" }}
             >
               <MenuItem value="">{t("common.all")}</MenuItem>
+              {departmentLookup.isSuccess && departments.length === 0 && (
+                <MenuItem disabled>{t("common.noData")}</MenuItem>
+              )}
               {departments.map((d) => (
                 <MenuItem key={d.value} value={d.value}>
                   {d.text}
@@ -334,27 +474,22 @@ export function PayrollComparisonPage() {
               {t("payroll.comparison.samePeriodError")}
             </Typography>
           )}
+        </FilterBar>
 
-          <Box sx={{ display: "flex", gap: 1, ml: { xs: 0, sm: "auto" } }}>
-            <Button
-              variant="outlined"
-              size="small"
-              onClick={handleResetFilters}
-              sx={{ borderColor: "divider", color: "text.secondary" }}
-            >
-              {t("common.clear")}
-            </Button>
-            <Button
-              variant="contained"
-              size="small"
-              onClick={handleApplyFilters}
-              startIcon={<Search />}
-              disabled={!canApply}
-            >
-              {t("common.apply")}
-            </Button>
-          </Box>
-        </Box>
+        <LookupFilterNotices
+          items={[
+            {
+              label: t("payroll.period"),
+              state: getLookupFilterState(periodsQuery, canView),
+              onRetry: () => void periodsQuery.refetch(),
+            },
+            {
+              label: t("payroll.department"),
+              state: getLookupFilterState(departmentLookup, canViewDepartments),
+              onRetry: () => void departmentLookup.refetch(),
+            },
+          ]}
+        />
       </Card>
 
       {/* ── Empty State ── */}
@@ -377,7 +512,21 @@ export function PayrollComparisonPage() {
       {appliedBasePeriodId > 0 && appliedComparisonPeriodId > 0 && isError && (
         <Card elevation={0} sx={{ border: 1, borderColor: "divider", borderRadius: 3 }}>
           <Box sx={{ p: 3 }}>
-            <PageError message={errorObj?.message ?? t("payroll.loadError")} />
+            <PageError
+              message={getApiErrorMessage(errorObj, t("payroll.loadError"))}
+              action={
+                <Button
+                  variant="outlined"
+                  size="small"
+                  onClick={() => void refetch()}
+                  disabled={isFetching}
+                  aria-busy={isFetching}
+                  aria-label={t("common.refresh")}
+                >
+                  {t("common.refresh")}
+                </Button>
+              }
+            />
           </Box>
         </Card>
       )}
@@ -394,7 +543,7 @@ export function PayrollComparisonPage() {
       )}
 
       {/* ── Results ── */}
-      {result && (
+      {!isLoading && !isError && result && (
         <>
           {/* ── Period Labels ── */}
           <Box sx={{ display: "flex", gap: 2, mb: 2 }}>
@@ -473,11 +622,15 @@ export function PayrollComparisonPage() {
           {/* ── Aggregate Metrics Table ── */}
           <Card elevation={0} sx={{ border: 1, borderColor: "divider", borderRadius: 3, mb: 3 }}>
             <Box sx={{ p: 2.5, borderBottom: 1, borderColor: "divider" }}>
-              <Typography variant="h6" sx={{ fontWeight: 600, fontSize: "0.9375rem" }}>
+              <Typography
+                id={aggregateTitleId}
+                variant="h6"
+                sx={{ fontWeight: 600, fontSize: "0.9375rem" }}
+              >
                 {t("payroll.comparison.aggregateComparison")}
               </Typography>
             </Box>
-            <TableContainer sx={{ overflowX: "auto" }}>
+            <TableRegion labelId={aggregateTitleId}>
               <Table size={isMobile ? "small" : "medium"}>
                 <TableHead>
                   <TableRow>
@@ -538,18 +691,22 @@ export function PayrollComparisonPage() {
                   ))}
                 </TableBody>
               </Table>
-            </TableContainer>
+            </TableRegion>
           </Card>
 
           {/* ── Employee Comparison Table ── */}
           {result.employeeComparisons.length > 0 && (
             <Card elevation={0} sx={{ border: 1, borderColor: "divider", borderRadius: 3 }}>
               <Box sx={{ p: 2.5, borderBottom: 1, borderColor: "divider" }}>
-                <Typography variant="h6" sx={{ fontWeight: 600, fontSize: "0.9375rem" }}>
+                <Typography
+                  id={employeeTitleId}
+                  variant="h6"
+                  sx={{ fontWeight: 600, fontSize: "0.9375rem" }}
+                >
                   {t("payroll.comparison.employeeComparison")} ({result.employeeComparisons.length})
                 </Typography>
               </Box>
-              <TableContainer sx={{ overflowX: "auto" }}>
+              <TableRegion labelId={employeeTitleId}>
                 <Table size={isMobile ? "small" : "medium"}>
                   <TableHead>
                     <TableRow>
@@ -574,11 +731,11 @@ export function PayrollComparisonPage() {
                     ))}
                   </TableBody>
                 </Table>
-              </TableContainer>
+              </TableRegion>
             </Card>
           )}
         </>
       )}
-    </Box>
+    </PageShell>
   );
 }

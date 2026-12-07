@@ -1,9 +1,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   Alert,
-  Box,
   Button,
   Chip,
+  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -13,7 +13,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   TextField,
@@ -21,39 +20,51 @@ import {
   useMediaQuery,
   useTheme,
 } from "@mui/material";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { hasPermission, permissions } from "../../../../app/authorization";
-import { useTranslation } from "../../../../app/i18n";
+import { formatDate, formatNumber, useTranslation } from "../../../../app/i18n";
 import { useSnackbar } from "../../../../app/providers/SnackbarContext";
+import { getApiErrorMessage } from "../../../../services/api/apiError";
 import { useAuthStore } from "../../../auth/store/authStore";
 import {
+  AccessDenied,
   ConfirmDialog,
   DetailRow,
+  PageError,
   PageHeader,
   PageLoading,
+  PageShell,
   SectionCard,
+  TableRegion,
 } from "../../../../components";
 import {
+  approveEarlyRepayment,
   cancelEmployeeLoan,
-  getEmployeeLoan,
+  createEarlyRepayment,
   resumeEmployeeLoan,
   suspendEmployeeLoan,
 } from "../api/employeeLoanApi";
+import { useEarlyRepayments } from "../hooks/useEarlyRepayments";
+import { useEmployeeLoan } from "../hooks/useEmployeeLoans";
 import { useLoanInstallments } from "../hooks/useLoanInstallments";
 import { employeeLoanKeys } from "../query-keys";
+import { payrollKeys } from "../../query-keys";
 import {
   cancelLoanSchema,
+  earlyRepaymentSchema,
   suspendLoanSchema,
   type CancelLoanFormData,
+  type EarlyRepaymentFormData,
   type SuspendLoanFormData,
 } from "../schemas/employeeLoanSchema";
 import {
-  EmployeeLoanDto,
-  EmployeeLoanInstallmentDto,
+  EarlyRepaymentStatus,
+  type EarlyRepaymentDto,
+  type EmployeeLoanInstallmentDto,
   LoanInstallmentStatus,
   LoanStatus,
 } from "../types/employeeLoan.types";
@@ -78,14 +89,32 @@ const INSTALLMENT_STATUS_LABELS: Record<number, string> = {
   [LoanInstallmentStatus.Paid]: "loan.installmentPaid",
   [LoanInstallmentStatus.Skipped]: "loan.installmentSkipped",
   [LoanInstallmentStatus.Cancelled]: "loan.installmentCancelled",
+  [LoanInstallmentStatus.PaidEarly]: "loan.installmentPaidEarly",
 };
 
-const INSTALLMENT_STATUS_COLORS: Record<number, "default" | "info" | "success" | "warning" | "error"> = {
+const INSTALLMENT_STATUS_COLORS: Record<
+  number,
+  "default" | "info" | "success" | "warning" | "error" | "secondary"
+> = {
   [LoanInstallmentStatus.Pending]: "default",
   [LoanInstallmentStatus.Applied]: "info",
   [LoanInstallmentStatus.Paid]: "success",
   [LoanInstallmentStatus.Skipped]: "warning",
   [LoanInstallmentStatus.Cancelled]: "error",
+  [LoanInstallmentStatus.PaidEarly]: "secondary",
+};
+
+const EARLY_REPAYMENT_STATUS_LABELS: Record<number, string> = {
+  [EarlyRepaymentStatus.Pending]: "loan.earlyStatusPending",
+  [EarlyRepaymentStatus.Approved]: "loan.earlyStatusApproved",
+};
+
+const EARLY_REPAYMENT_STATUS_COLORS: Record<
+  number,
+  "warning" | "success"
+> = {
+  [EarlyRepaymentStatus.Pending]: "warning",
+  [EarlyRepaymentStatus.Approved]: "success",
 };
 
 export function EmployeeLoanDetailPage() {
@@ -98,19 +127,40 @@ export function EmployeeLoanDetailPage() {
   const { id } = useParams<{ id: string }>();
 
   const loanId = Number(id);
-
-  const [loan, setLoan] = useState<EmployeeLoanDto | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");
+  const isValidLoanId = Number.isFinite(loanId) && loanId > 0;
 
   const [suspendDialogOpen, setSuspendDialogOpen] = useState(false);
   const [resumeDialogOpen, setResumeDialogOpen] = useState(false);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+  const [earlyDialogOpen, setEarlyDialogOpen] = useState(false);
+  const [earlyHistoryOpen, setEarlyHistoryOpen] = useState(false);
+  const [approveTarget, setApproveTarget] = useState<EarlyRepaymentDto | null>(
+    null,
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const {
+    data: loanResult,
+    isPending: loanPending,
+    isError: loanIsError,
+    error: loanError,
+  } = useEmployeeLoan(loanId, isValidLoanId);
+  const loan = loanResult?.data ?? null;
 
   const { data: installments, isLoading: installmentsLoading } =
     useLoanInstallments(loanId);
 
+  const {
+    data: earlyRepayments,
+    isLoading: earlyLoading,
+    isError: earlyIsError,
+    error: earlyError,
+  } = useEarlyRepayments(loanId);
+
+  const canView = hasPermission(
+    currentUser?.permissions,
+    permissions.payrollLoan.view,
+  );
   const canSuspend = hasPermission(
     currentUser?.permissions,
     permissions.payrollLoan.suspend,
@@ -123,9 +173,18 @@ export function EmployeeLoanDetailPage() {
     currentUser?.permissions,
     permissions.payrollLoan.cancel,
   );
+  const canCreateEarly = hasPermission(
+    currentUser?.permissions,
+    permissions.payrollLoan.create,
+  );
+  const canApproveEarly = hasPermission(
+    currentUser?.permissions,
+    permissions.payrollLoan.approve,
+  );
 
   const suspendSchema = useMemo(() => suspendLoanSchema(t), [t]);
   const cancelSchema = useMemo(() => cancelLoanSchema(t), [t]);
+  const earlySchema = useMemo(() => earlyRepaymentSchema(t), [t]);
 
   const {
     register: registerSuspend,
@@ -145,26 +204,17 @@ export function EmployeeLoanDetailPage() {
     resolver: zodResolver(cancelSchema),
   });
 
-  useEffect(() => {
-    if (!loanId) return;
-
-    getEmployeeLoan(loanId)
-      .then((result) => {
-        if (result.success && result.data) {
-          setLoan(result.data);
-        } else {
-          setLoadError(result.message || t("loan.loadError"));
-        }
-      })
-      .catch(() => {
-        setLoadError(t("loan.loadError"));
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  }, [loanId, t]);
+  const {
+    register: registerEarly,
+    handleSubmit: handleSubmitEarly,
+    formState: { errors: earlyErrors },
+    reset: resetEarly,
+  } = useForm<EarlyRepaymentFormData>({
+    resolver: zodResolver(earlySchema),
+  });
 
   async function handleSuspend(data: SuspendLoanFormData) {
+    if (isSubmitting) return;
     setIsSubmitting(true);
     try {
       const result = await suspendEmployeeLoan(loanId, data);
@@ -173,21 +223,23 @@ export function EmployeeLoanDetailPage() {
         setSuspendDialogOpen(false);
         resetSuspend();
         void queryClient.invalidateQueries({
-          queryKey: employeeLoanKeys.installments(loanId),
+          queryKey: employeeLoanKeys.all,
         });
-        const updated = await getEmployeeLoan(loanId);
-        if (updated.data) setLoan(updated.data);
+        void queryClient.invalidateQueries({
+          queryKey: payrollKeys.auditHistoryRoot(),
+        });
       } else {
         showError(result.message || t("loan.suspendError"));
       }
-    } catch {
-      showError(t("loan.suspendError"));
+    } catch (error) {
+      showError(getApiErrorMessage(error, t("loan.suspendError")));
     } finally {
       setIsSubmitting(false);
     }
   }
 
   async function handleResume() {
+    if (isSubmitting) return;
     setIsSubmitting(true);
     try {
       const result = await resumeEmployeeLoan(loanId);
@@ -195,21 +247,23 @@ export function EmployeeLoanDetailPage() {
         showSuccess(t("loan.resumeSuccess"));
         setResumeDialogOpen(false);
         void queryClient.invalidateQueries({
-          queryKey: employeeLoanKeys.installments(loanId),
+          queryKey: employeeLoanKeys.all,
         });
-        const updated = await getEmployeeLoan(loanId);
-        if (updated.data) setLoan(updated.data);
+        void queryClient.invalidateQueries({
+          queryKey: payrollKeys.auditHistoryRoot(),
+        });
       } else {
         showError(result.message || t("loan.resumeError"));
       }
-    } catch {
-      showError(t("loan.resumeError"));
+    } catch (error) {
+      showError(getApiErrorMessage(error, t("loan.resumeError")));
     } finally {
       setIsSubmitting(false);
     }
   }
 
   async function handleCancel(data: CancelLoanFormData) {
+    if (isSubmitting) return;
     setIsSubmitting(true);
     try {
       const result = await cancelEmployeeLoan(loanId, data);
@@ -218,27 +272,75 @@ export function EmployeeLoanDetailPage() {
         setCancelDialogOpen(false);
         resetCancel();
         void queryClient.invalidateQueries({
-          queryKey: employeeLoanKeys.installments(loanId),
+          queryKey: employeeLoanKeys.all,
         });
-        const updated = await getEmployeeLoan(loanId);
-        if (updated.data) setLoan(updated.data);
+        void queryClient.invalidateQueries({
+          queryKey: payrollKeys.auditHistoryRoot(),
+        });
       } else {
         showError(result.message || t("loan.cancelError"));
       }
-    } catch {
-      showError(t("loan.cancelError"));
+    } catch (error) {
+      showError(getApiErrorMessage(error, t("loan.cancelError")));
     } finally {
       setIsSubmitting(false);
     }
   }
 
-  if (loading) {
-    return <PageLoading message={t("common.loading")} />;
+  async function handleCreateEarly(data: EarlyRepaymentFormData) {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      const result = await createEarlyRepayment(loanId, {
+        amount: data.amount,
+      });
+      if (result.success) {
+        showSuccess(t("loan.earlyRepaymentCreateSuccess"));
+        setEarlyDialogOpen(false);
+        resetEarly();
+        void queryClient.invalidateQueries({
+          queryKey: employeeLoanKeys.all,
+        });
+        void queryClient.invalidateQueries({
+          queryKey: payrollKeys.auditHistoryRoot(),
+        });
+      } else {
+        showError(result.message || t("loan.earlyRepaymentCreateError"));
+      }
+    } catch (error) {
+      showError(getApiErrorMessage(error, t("loan.earlyRepaymentCreateError")));
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
-  if (loadError || !loan) {
+  async function handleApproveEarly() {
+    if (!approveTarget || isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      const result = await approveEarlyRepayment(approveTarget.id);
+      if (result.success) {
+        showSuccess(t("loan.earlyRepaymentApproveSuccess"));
+        setApproveTarget(null);
+        void queryClient.invalidateQueries({
+          queryKey: employeeLoanKeys.all,
+        });
+        void queryClient.invalidateQueries({
+          queryKey: payrollKeys.auditHistoryRoot(),
+        });
+      } else {
+        showError(result.message || t("loan.earlyRepaymentApproveError"));
+      }
+    } catch (error) {
+      showError(getApiErrorMessage(error, t("loan.earlyRepaymentApproveError")));
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  if (!canView) {
     return (
-      <Box sx={{ maxWidth: 900 }}>
+      <PageShell width="detail">
         <PageHeader
           title={t("loan.detailTitle")}
           breadcrumbs={[
@@ -247,10 +349,31 @@ export function EmployeeLoanDetailPage() {
             { label: t("loan.detailTitle") },
           ]}
         />
-        <Alert severity="error" sx={{ borderRadius: 2 }}>
-          {loadError || t("loan.loadError")}
-        </Alert>
-      </Box>
+        <AccessDenied />
+      </PageShell>
+    );
+  }
+
+  if (isValidLoanId && loanPending) {
+    return <PageLoading message={t("common.loading")} />;
+  }
+
+  if (loanIsError || !loan) {
+    const loadMessage = isValidLoanId
+      ? getApiErrorMessage(loanError, t("loan.loadError"))
+      : t("loan.invalidId");
+    return (
+      <PageShell width="detail">
+        <PageHeader
+          title={t("loan.detailTitle")}
+          breadcrumbs={[
+            { label: t("common.home"), to: "/dashboard" },
+            { label: t("loan.title"), to: "/payroll/loans" },
+            { label: t("loan.detailTitle") },
+          ]}
+        />
+        <PageError message={loadMessage} />
+      </PageShell>
     );
   }
 
@@ -261,7 +384,7 @@ export function EmployeeLoanDetailPage() {
     loan.status === LoanStatus.Cancelled;
 
   return (
-    <Box sx={{ maxWidth: 1000 }}>
+    <PageShell width="detail">
       <PageHeader
         title={t("loan.detailTitle")}
         subtitle={loan.title}
@@ -271,7 +394,7 @@ export function EmployeeLoanDetailPage() {
           { label: loan.title },
         ]}
         actions={
-          <Box sx={{ display: "flex", gap: 1 }}>
+          <>
             {isActive && canSuspend && (
               <Button
                 variant="outlined"
@@ -299,7 +422,7 @@ export function EmployeeLoanDetailPage() {
                 {t("loan.cancel")}
               </Button>
             )}
-          </Box>
+          </>
         }
       />
 
@@ -313,8 +436,16 @@ export function EmployeeLoanDetailPage() {
               label={t("loan.status")}
               value={
                 <Chip
-                  label={t(STATUS_LABELS[loan.status] ?? "")}
-                  color={STATUS_COLORS[loan.status] ?? "default"}
+                  label={t(
+                    (loan.status != null
+                      ? STATUS_LABELS[loan.status]
+                      : undefined) ?? "loan.statusUnknown",
+                  )}
+                  color={
+                    loan.status != null
+                      ? STATUS_COLORS[loan.status] ?? "default"
+                      : "default"
+                  }
                   size="small"
                   variant="outlined"
                 />
@@ -324,25 +455,25 @@ export function EmployeeLoanDetailPage() {
           <Grid size={{ xs: 12, sm: 6 }}>
             <DetailRow
               label={t("loan.totalAmount")}
-              value={loan.totalAmount.toLocaleString()}
+              value={formatNumber(loan.totalAmount)}
             />
           </Grid>
           <Grid size={{ xs: 12, sm: 6 }}>
             <DetailRow
               label={t("loan.paidAmount")}
-              value={loan.paidAmount.toLocaleString()}
+              value={formatNumber(loan.paidAmount)}
             />
           </Grid>
           <Grid size={{ xs: 12, sm: 6 }}>
             <DetailRow
               label={t("loan.remainingAmount")}
-              value={loan.remainingAmount.toLocaleString()}
+              value={formatNumber(loan.remainingAmount)}
             />
           </Grid>
           <Grid size={{ xs: 12, sm: 6 }}>
             <DetailRow
               label={t("loan.monthlyDeduction")}
-              value={loan.monthlyDeduction.toLocaleString()}
+              value={formatNumber(loan.installmentAmount)}
             />
           </Grid>
           <Grid size={{ xs: 12, sm: 6 }}>
@@ -354,7 +485,7 @@ export function EmployeeLoanDetailPage() {
           <Grid size={{ xs: 12, sm: 6 }}>
             <DetailRow
               label={t("loan.startDate")}
-              value={new Date(loan.startDate).toLocaleDateString()}
+              value={formatDate(loan.startDate)}
             />
           </Grid>
           {loan.notes && (
@@ -363,6 +494,124 @@ export function EmployeeLoanDetailPage() {
             </Grid>
           )}
         </Grid>
+      </SectionCard>
+
+      <SectionCard
+        title={t("loan.earlyRepayments")}
+        sx={{ mb: 3 }}
+        action={
+          isActive && canCreateEarly ? (
+            <Button
+              variant="contained"
+              onClick={() => {
+                if (earlyRepayments?.data && earlyRepayments.data.length > 0) {
+                  setEarlyHistoryOpen(true);
+                } else {
+                  setEarlyDialogOpen(true);
+                }
+              }}
+            >
+              {t("loan.newEarlyRepayment")}
+            </Button>
+          ) : undefined
+        }
+      >
+        {earlyLoading && (
+          <Typography sx={{ p: 3, color: "text.secondary" }}>
+            {t("common.loading")}
+          </Typography>
+        )}
+
+        {earlyIsError && (
+          <Alert severity="error" sx={{ m: 3, borderRadius: 2 }}>
+            {getApiErrorMessage(earlyError, t("loan.earlyRepaymentsLoadError"))}
+          </Alert>
+        )}
+
+        {!earlyLoading &&
+          !earlyIsError &&
+          (!earlyRepayments?.data || earlyRepayments.data.length === 0) && (
+            <Typography sx={{ p: 3, color: "text.secondary" }}>
+              {t("loan.noEarlyRepayments")}
+            </Typography>
+          )}
+
+        {!earlyLoading &&
+          !earlyIsError &&
+          earlyRepayments?.data &&
+          earlyRepayments.data.length > 0 && (
+            <TableRegion label={t("loan.earlyRepayments")}>
+              <Table size={isMobile ? "small" : "medium"}>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>{t("loan.amount")}</TableCell>
+                    <TableCell>{t("loan.status")}</TableCell>
+                    <TableCell>{t("loan.requestedOn")}</TableCell>
+                    {!isMobile && (
+                      <TableCell>{t("loan.approvedOn")}</TableCell>
+                    )}
+                    {canApproveEarly && (
+                      <TableCell>{t("common.actions")}</TableCell>
+                    )}
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {earlyRepayments.data.map((request) => (
+                    <TableRow key={request.id}>
+                      <TableCell>
+                        <Typography
+                          variant="body2"
+                          sx={{ fontVariantNumeric: "tabular-nums" }}
+                        >
+                          {formatNumber(request.amount)}
+                        </Typography>
+                      </TableCell>
+                      <TableCell>
+                        <Chip
+                          label={t(
+                            (request.status != null
+                              ? EARLY_REPAYMENT_STATUS_LABELS[request.status]
+                              : undefined) ?? "loan.statusUnknown",
+                          )}
+                          color={
+                            request.status != null
+                              ? EARLY_REPAYMENT_STATUS_COLORS[
+                                  request.status
+                                ] ?? "default"
+                              : "default"
+                          }
+                          size="small"
+                          variant="outlined"
+                        />
+                      </TableCell>
+                      <TableCell>{formatDate(request.createdOn)}</TableCell>
+                      {!isMobile && (
+                        <TableCell>
+                          {request.approvedAt
+                            ? formatDate(request.approvedAt)
+                            : t("common.notAvailable")}
+                        </TableCell>
+                      )}
+                      {canApproveEarly && (
+                        <TableCell>
+                          {request.status === EarlyRepaymentStatus.Pending && (
+                            <Button
+                              size="small"
+                              variant="contained"
+                              color="success"
+                              onClick={() => setApproveTarget(request)}
+                            >
+                              {t("common.approve")}
+                            </Button>
+                          )}
+                        </TableCell>
+                      )}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableRegion>
+          )}
       </SectionCard>
 
       <SectionCard title={t("loan.installmentSchedule")}>
@@ -380,7 +629,7 @@ export function EmployeeLoanDetailPage() {
           )}
 
         {!installmentsLoading && installments?.data && installments.data.length > 0 && (
-          <TableContainer>
+          <TableRegion label={t("loan.installmentSchedule")}>
             <Table size={isMobile ? "small" : "medium"}>
               <TableHead>
                 <TableRow>
@@ -403,26 +652,30 @@ export function EmployeeLoanDetailPage() {
                         </Typography>
                       </TableCell>
                       <TableCell>
-                        {new Date(inst.dueDate).toLocaleDateString()}
+                        {formatDate(inst.dueDate)}
                       </TableCell>
                       <TableCell>
                         <Typography
                           variant="body2"
                           sx={{ fontVariantNumeric: "tabular-nums" }}
                         >
-                          {inst.amount.toLocaleString()}
+                          {formatNumber(inst.amount)}
                         </Typography>
                       </TableCell>
                       <TableCell>
                         <Chip
                           label={
                             t(
-                              INSTALLMENT_STATUS_LABELS[inst.status] ?? "",
+                              inst.status != null
+                                ? INSTALLMENT_STATUS_LABELS[inst.status] ?? ""
+                                : "",
                             )
                           }
                           color={
-                            INSTALLMENT_STATUS_COLORS[inst.status] ??
-                            "default"
+                            inst.status != null
+                              ? INSTALLMENT_STATUS_COLORS[inst.status] ??
+                                "default"
+                              : "default"
                           }
                           size="small"
                           variant="outlined"
@@ -431,8 +684,8 @@ export function EmployeeLoanDetailPage() {
                       {!isMobile && (
                         <TableCell>
                           {inst.paidAt
-                            ? new Date(inst.paidAt).toLocaleDateString()
-                            : "—"}
+                            ? formatDate(inst.paidAt)
+                            : t("common.notAvailable")}
                         </TableCell>
                       )}
                     </TableRow>
@@ -440,7 +693,7 @@ export function EmployeeLoanDetailPage() {
                 )}
               </TableBody>
             </Table>
-          </TableContainer>
+          </TableRegion>
         )}
       </SectionCard>
 
@@ -476,7 +729,11 @@ export function EmployeeLoanDetailPage() {
             color="warning"
             disabled={isSubmitting}
           >
-            {isSubmitting ? "..." : t("loan.suspend")}
+            {isSubmitting ? (
+              <CircularProgress size={20} color="inherit" />
+            ) : (
+              t("loan.suspend")
+            )}
           </Button>
         </DialogActions>
       </Dialog>
@@ -524,10 +781,143 @@ export function EmployeeLoanDetailPage() {
             color="error"
             disabled={isSubmitting}
           >
-            {isSubmitting ? "..." : t("loan.cancel")}
+            {isSubmitting ? (
+              <CircularProgress size={20} color="inherit" />
+            ) : (
+              t("loan.cancel")
+            )}
           </Button>
         </DialogActions>
       </Dialog>
-    </Box>
+
+      <Dialog
+        open={earlyHistoryOpen}
+        onClose={() => setEarlyHistoryOpen(false)}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle>{t("loan.earlyRepaymentHistoryTitle")}</DialogTitle>
+        <Divider />
+        <DialogContent>
+          <Alert severity="warning" sx={{ mb: 2, borderRadius: 2 }}>
+            {t("loan.earlyRepaymentHistoryWarning", {
+              count: String(earlyRepayments?.data?.length ?? 0),
+            })}
+          </Alert>
+          {earlyRepayments?.data && earlyRepayments.data.length > 0 && (
+            <Table size="small">
+              <TableHead>
+                <TableRow>
+                  <TableCell>{t("loan.amount")}</TableCell>
+                  <TableCell>{t("loan.status")}</TableCell>
+                  <TableCell>{t("loan.requestedOn")}</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {earlyRepayments.data.map((request) => (
+                  <TableRow key={request.id}>
+                    <TableCell>
+                      <Typography
+                        variant="body2"
+                        sx={{ fontVariantNumeric: "tabular-nums" }}
+                      >
+                        {formatNumber(request.amount)}
+                      </Typography>
+                    </TableCell>
+                    <TableCell>
+                      <Chip
+                        label={t(
+                          (request.status != null
+                            ? EARLY_REPAYMENT_STATUS_LABELS[request.status]
+                            : undefined) ?? "loan.statusUnknown",
+                        )}
+                        color={
+                          request.status != null
+                            ? EARLY_REPAYMENT_STATUS_COLORS[
+                                request.status
+                              ] ?? "default"
+                            : "default"
+                        }
+                        size="small"
+                        variant="outlined"
+                      />
+                    </TableCell>
+                    <TableCell>{formatDate(request.createdOn)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setEarlyHistoryOpen(false)}>
+            {t("common.cancel")}
+          </Button>
+          <Button
+            variant="contained"
+            onClick={() => {
+              setEarlyHistoryOpen(false);
+              setEarlyDialogOpen(true);
+            }}
+          >
+            {t("loan.earlyRepaymentHistoryContinue")}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={earlyDialogOpen}
+        onClose={() => setEarlyDialogOpen(false)}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle>{t("loan.earlyRepaymentCreateTitle")}</DialogTitle>
+        <Divider />
+        <DialogContent>
+          <TextField
+            label={t("loan.amount")}
+            type="number"
+            fullWidth
+            disabled={isSubmitting}
+            error={!!earlyErrors.amount}
+            helperText={
+              earlyErrors.amount?.message ?? t("loan.earlyAmountHint")
+            }
+            slotProps={{ htmlInput: { min: 1, step: "1" } }}
+            {...registerEarly("amount", { valueAsNumber: true })}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button
+            onClick={() => setEarlyDialogOpen(false)}
+            disabled={isSubmitting}
+          >
+            {t("common.cancel")}
+          </Button>
+          <Button
+            onClick={handleSubmitEarly(handleCreateEarly)}
+            variant="contained"
+            disabled={isSubmitting}
+          >
+            {isSubmitting ? (
+              <CircularProgress size={20} color="inherit" />
+            ) : (
+              t("loan.earlyRepaymentCreate")
+            )}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <ConfirmDialog
+        open={approveTarget != null}
+        title={t("loan.earlyRepaymentApproveTitle")}
+        message={t("loan.earlyRepaymentApproveMessage")}
+        confirmLabel={t("common.approve")}
+        confirmColor="success"
+        loading={isSubmitting}
+        onConfirm={handleApproveEarly}
+        onCancel={() => setApproveTarget(null)}
+      />
+    </PageShell>
   );
 }

@@ -9,6 +9,18 @@ import {
   TableRow,
 } from "@mui/material";
 
+import { useTranslation } from "../app/i18n";
+
+const visuallyHiddenSx = {
+  position: "absolute",
+  padding: 0,
+  margin: -1,
+  overflow: "hidden",
+  clip: "rect(0 0 0 0)",
+  whiteSpace: "nowrap",
+  border: 0,
+} as const;
+
 interface LoadingSkeletonProps {
   rows?: number;
   columns?: number;
@@ -18,9 +30,19 @@ export function LoadingSkeleton({
   rows = 5,
   columns = 6,
 }: LoadingSkeletonProps) {
+  const { t } = useTranslation();
+
   return (
     <TableContainer>
-      <Table>
+      <Box
+        component="span"
+        role="status"
+        aria-live="polite"
+        sx={visuallyHiddenSx}
+      >
+        {t("common.loading")}
+      </Box>
+      <Table aria-hidden="true">
         <TableHead>
           <TableRow>
             {Array.from({ length: columns }).map((_, i) => (

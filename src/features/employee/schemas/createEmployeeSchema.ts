@@ -8,9 +8,10 @@ export const createEmployeeSchema = z.object({
 
   email: z
     .string()
-    .min(1, "Email is required.")
     .email("Invalid email address.")
-    .max(256, "Email must be at most 256 characters."),
+    .max(256, "Email must be at most 256 characters.")
+    .optional()
+    .or(z.literal("")),
 
   phone: z
     .string()

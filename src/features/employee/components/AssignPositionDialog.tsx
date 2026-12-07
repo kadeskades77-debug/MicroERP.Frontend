@@ -13,10 +13,11 @@ import {
   Select,
   Typography,
 } from "@mui/material";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { useTranslation } from "../../../app/i18n";
 import { useSnackbar } from "../../../app/providers/SnackbarContext";
+import { getApiErrorMessage } from "../../../services/api/apiError";
 import { usePositionLookup } from "../hooks/usePositionLookup";
 import { useAssignPosition } from "../hooks/useAssignPosition";
 import { useRemovePosition } from "../hooks/useRemovePosition";
@@ -52,6 +53,10 @@ export function AssignPositionDialog({
   );
   const [samePositionError, setSamePositionError] = useState(false);
   const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
+  const titleId = useId();
+  const descriptionId = useId();
+  const removeTitleId = useId();
+  const removeDescriptionId = useId();
 
   const hasPosition = currentPositionId != null && currentPositionId > 0;
 
@@ -74,16 +79,14 @@ export function AssignPositionDialog({
     assignPosition.mutate(
       { positionId: selectedPositionId, employeeId },
       {
-        onSuccess: (result) => {
-          if (result.success) {
-            showSuccess(t("employee.assignPositionSuccess"));
-            handleClose();
-          } else {
-            showError(result.message || t("employee.assignPositionError"));
-          }
+        onSuccess: () => {
+          showSuccess(t("employee.assignPositionSuccess"));
+          handleClose();
         },
-        onError: () => {
-          showError(t("employee.assignPositionError"));
+        onError: (error) => {
+          showError(
+            getApiErrorMessage(error, t("employee.assignPositionError")),
+          );
         },
       },
     );
@@ -95,17 +98,15 @@ export function AssignPositionDialog({
     removePosition.mutate(
       { positionId: currentPositionId, employeeId },
       {
-        onSuccess: (result) => {
-          if (result.success) {
-            showSuccess(t("employee.removePositionSuccess"));
-            setConfirmRemoveOpen(false);
-            handleClose();
-          } else {
-            showError(result.message || t("employee.removePositionError"));
-          }
+        onSuccess: () => {
+          showSuccess(t("employee.removePositionSuccess"));
+          setConfirmRemoveOpen(false);
+          handleClose();
         },
-        onError: () => {
-          showError(t("employee.removePositionError"));
+        onError: (error) => {
+          showError(
+            getApiErrorMessage(error, t("employee.removePositionError")),
+          );
         },
       },
     );
@@ -113,14 +114,22 @@ export function AssignPositionDialog({
 
   return (
     <>
-      <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ fontWeight: 600 }}>
+      <Dialog
+        open={open}
+        onClose={handleClose}
+        maxWidth="sm"
+        fullWidth
+        aria-labelledby={titleId}
+        aria-describedby={descriptionId}
+      >
+        <DialogTitle id={titleId} sx={{ fontWeight: 600 }}>
           {hasPosition
             ? t("employee.changePosition")
             : t("employee.assignPosition")}
         </DialogTitle>
         <DialogContent>
           <Typography
+            id={descriptionId}
             variant="body2"
             sx={{ mb: 2, color: "text.secondary" }}
           >
@@ -189,7 +198,7 @@ export function AssignPositionDialog({
             <Button
               color="error"
               onClick={() => setConfirmRemoveOpen(true)}
-              sx={{ mr: "auto" }}
+              sx={{ me: "auto" }}
             >
               {t("employee.removePosition")}
             </Button>
@@ -200,10 +209,7 @@ export function AssignPositionDialog({
           <Button
             variant="contained"
             onClick={handleAssign}
-            disabled={
-              assignPosition.isPending ||
-              (!selectedPositionId && !hasPosition)
-            }
+            disabled={assignPosition.isPending || !selectedPositionId}
           >
             {assignPosition.isPending ? (
               <CircularProgress size={20} color="inherit" />
@@ -221,12 +227,18 @@ export function AssignPositionDialog({
         onClose={() => setConfirmRemoveOpen(false)}
         maxWidth="sm"
         fullWidth
+        aria-labelledby={removeTitleId}
+        aria-describedby={removeDescriptionId}
       >
-        <DialogTitle sx={{ fontWeight: 600 }}>
+        <DialogTitle id={removeTitleId} sx={{ fontWeight: 600 }}>
           {t("employee.removePosition")}
         </DialogTitle>
         <DialogContent>
-          <Typography variant="body2" sx={{ color: "text.secondary" }}>
+          <Typography
+            id={removeDescriptionId}
+            variant="body2"
+            sx={{ color: "text.secondary" }}
+          >
             {t("employee.confirmRemovePosition")}
           </Typography>
           <Typography variant="body2" sx={{ fontWeight: 600, mt: 1 }}>

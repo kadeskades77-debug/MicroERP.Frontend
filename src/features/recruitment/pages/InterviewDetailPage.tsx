@@ -9,7 +9,9 @@ import {
   ConfirmDialog,
   DetailRow,
   PageError,
+  PageHeader,
   PageLoading,
+  PageShell,
   SectionCard,
 } from "../../../components";
 import { useAuthStore } from "../../auth/store/authStore";
@@ -102,9 +104,9 @@ export function InterviewDetailPage() {
 
   if (isError || !data?.data) {
     return (
-      <Box sx={{ maxWidth: 1400 }}>
+      <PageShell width="list">
         <PageError message={error?.message ?? t("recruitment.common.loadError")} />
-      </Box>
+      </PageShell>
     );
   }
 
@@ -192,86 +194,71 @@ export function InterviewDetailPage() {
   }
 
   return (
-    <Box sx={{ maxWidth: 1400 }}>
-      <Box
-        sx={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "flex-start",
-          gap: 2,
-          flexWrap: "wrap",
-          mb: 3,
-        }}
-      >
-        <Box>
-          <Typography variant="h4" sx={{ fontWeight: 700 }}>
-            {interview.candidateName ?? t("recruitment.interviews.detailsTitle")}
-          </Typography>
-          <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.5 }}>
-            {interview.vacancyTitle ?? "—"}
-          </Typography>
-        </Box>
-        <Box
-          sx={{
-            display: "flex",
-            gap: 1,
-            flexWrap: "wrap",
-            marginInlineStart: "auto",
-          }}
-        >
-          <Button
-            variant="outlined"
-            onClick={() => navigate("/recruitment/interviews")}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
-          >
-            {t("recruitment.common.backToList")}
-          </Button>
-          <Button
-            variant="outlined"
-            onClick={() =>
-              navigate(`/recruitment/applications/${interview.jobApplicationId}`)
-            }
-            sx={{ borderColor: "divider", color: "text.secondary" }}
-          >
-            {t("recruitment.interviews.viewApplication")}
-          </Button>
-          {canRescheduleCurrent && (
+    <PageShell width="list">
+      <PageHeader
+        title={
+          interview.candidateName ?? t("recruitment.interviews.detailsTitle")
+        }
+        subtitle={interview.vacancyTitle ?? "—"}
+        breadcrumbs={breadcrumbs}
+        actions={
+          <>
             <Button
               variant="outlined"
-              onClick={() => setRescheduleOpen(true)}
+              onClick={() => navigate("/recruitment/interviews")}
+              sx={{ color: "text.secondary" }}
             >
-              {t("recruitment.interviews.reschedule")}
+              {t("recruitment.common.backToList")}
             </Button>
-          )}
-          {canCompleteCurrent && (
-            <Button
-              variant="contained"
-              onClick={() => setConfirmAction("complete")}
-              disabled={completeInterview.isPending}
-            >
-              {t("recruitment.interviews.complete")}
-            </Button>
-          )}
-          {canCancelCurrent && (
             <Button
               variant="outlined"
-              color="error"
-              onClick={() => setReasonAction("cancel")}
+              onClick={() =>
+                navigate(
+                  `/recruitment/applications/${interview.jobApplicationId}`,
+                )
+              }
+              sx={{ color: "text.secondary" }}
             >
-              {t("recruitment.interviews.cancel")}
+              {t("recruitment.interviews.viewApplication")}
             </Button>
-          )}
-          {canCompleteCurrent && (
-            <Button
-              variant="outlined"
-              color="warning"
-              onClick={() => setReasonAction("noshow")}
-            >
-              {t("recruitment.interviews.noShow")}
-            </Button>
-          )}
-        </Box>
-      </Box>
+            {canRescheduleCurrent && (
+              <Button
+                variant="outlined"
+                onClick={() => setRescheduleOpen(true)}
+              >
+                {t("recruitment.interviews.reschedule")}
+              </Button>
+            )}
+            {canCompleteCurrent && (
+              <Button
+                variant="contained"
+                onClick={() => setConfirmAction("complete")}
+                disabled={completeInterview.isPending}
+              >
+                {t("recruitment.interviews.complete")}
+              </Button>
+            )}
+            {canCancelCurrent && (
+              <Button
+                variant="outlined"
+                color="error"
+                onClick={() => setReasonAction("cancel")}
+              >
+                {t("recruitment.interviews.cancel")}
+              </Button>
+            )}
+            {canCompleteCurrent && (
+              <Button
+                variant="outlined"
+                color="warning"
+                onClick={() => setReasonAction("noshow")}
+              >
+                {t("recruitment.interviews.noShow")}
+              </Button>
+            )}
+          </>
+        }
+      />
 
       <SectionCard sx={{ mb: 3 }}>
         <Box
@@ -559,6 +546,6 @@ export function InterviewDetailPage() {
         editingEvaluation={evaluationMode === "edit" ? evaluation : null}
         onClose={() => setEvaluationMode(null)}
       />
-    </Box>
+    </PageShell>
   );
 }

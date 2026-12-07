@@ -31,16 +31,6 @@ export const recruitmentKeys = {
     [...recruitmentKeys.candidates(), "deleted", filters ?? {}] as const,
   candidateDetail: (id: number) =>
     [...recruitmentKeys.candidates(), "detail", id] as const,
-  candidateApplications: (
-    candidateId: number,
-    filters?: JobApplicationFilterDto,
-  ) =>
-    [
-      ...recruitmentKeys.candidates(),
-      "applications",
-      candidateId,
-      filters ?? {},
-    ] as const,
 
   applications: () => [...recruitmentKeys.all, "applications"] as const,
   applicationLists: () =>
@@ -56,22 +46,8 @@ export const recruitmentKeys = {
     [...recruitmentKeys.interviewLists(), filters] as const,
   interviewDetail: (id: number) =>
     [...recruitmentKeys.interviews(), "detail", id] as const,
-  interviewsByApplication: (
-    applicationId: number,
-    filters?: InterviewFilterDto,
-  ) =>
-    [
-      ...recruitmentKeys.interviews(),
-      "byApplication",
-      applicationId,
-      filters ?? {},
-    ] as const,
 
   evaluations: () => [...recruitmentKeys.all, "evaluations"] as const,
-  evaluationDetail: (id: number) =>
-    [...recruitmentKeys.evaluations(), "detail", id] as const,
-  evaluationByInterview: (interviewId: number) =>
-    [...recruitmentKeys.evaluations(), "byInterview", interviewId] as const,
 
   offers: () => [...recruitmentKeys.all, "offers"] as const,
   offerLists: () => [...recruitmentKeys.offers(), "lists"] as const,
@@ -79,16 +55,6 @@ export const recruitmentKeys = {
     [...recruitmentKeys.offerLists(), filters] as const,
   offerDetail: (id: number) =>
     [...recruitmentKeys.offers(), "detail", id] as const,
-  offersByApplication: (
-    applicationId: number,
-    filters?: JobOfferFilterDto,
-  ) =>
-    [
-      ...recruitmentKeys.offers(),
-      "byApplication",
-      applicationId,
-      filters ?? {},
-    ] as const,
 
   reports: () => [...recruitmentKeys.all, "reports"] as const,
   report: (

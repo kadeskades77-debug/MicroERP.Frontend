@@ -1,0 +1,141 @@
+{
+  "group": "g3-leavepolicy-balance-docs",
+  "keys": {
+    "leavePolicy.active": { "en": "Active", "ar": "نشط" },
+    "leavePolicy.allowNegativeBalance": { "en": "Allow Negative Balance", "ar": "السماح برصيد سالب" },
+    "leavePolicy.allowNegativeBalanceLabel": { "en": "Allow negative balance", "ar": "السماح برصيد سالب" },
+    "leavePolicy.balanceSection": { "en": "Balance", "ar": "الرصيد" },
+    "leavePolicy.clearFilters": { "en": "Clear Filters", "ar": "مسح عوامل التصفية" },
+    "leavePolicy.create": { "en": "Create Policy", "ar": "إنشاء سياسة" },
+    "leavePolicy.createError": { "en": "Failed to create the leave policy.", "ar": "فشل إنشاء سياسة الإجازة." },
+    "leavePolicy.createSubtitle": { "en": "Define the leave rules applied to employees", "ar": "حدد قواعد الإجازة المطبقة على الموظفين" },
+    "leavePolicy.createSuccess": { "en": "Leave policy created successfully.", "ar": "تم إنشاء سياسة الإجازة بنجاح." },
+    "leavePolicy.createTitle": { "en": "Create Leave Policy", "ar": "إنشاء سياسة إجازة" },
+    "leavePolicy.daysPerMonth": { "en": "Days per Month", "ar": "الأيام لكل شهر" },
+    "leavePolicy.daysPerMonthLabel": { "en": "Days per Month", "ar": "الأيام لكل شهر" },
+    "leavePolicy.deleteError": { "en": "Failed to delete the leave policy.", "ar": "فشل حذف سياسة الإجازة." },
+    "leavePolicy.deleteMessage": { "en": "Are you sure you want to delete this policy?", "ar": "هل أنت متأكد من حذف هذه السياسة؟" },
+    "leavePolicy.deleteSuccess": { "en": "Leave policy deleted successfully.", "ar": "تم حذف سياسة الإجازة بنجاح." },
+    "leavePolicy.deleteTitle": { "en": "Delete Leave Policy", "ar": "حذف سياسة الإجازة" },
+    "leavePolicy.editTitle": { "en": "Edit Leave Policy", "ar": "تعديل سياسة إجازة" },
+    "leavePolicy.entitlementSection": { "en": "Entitlement", "ar": "الاستحقاق" },
+    "leavePolicy.filterActive": { "en": "Active", "ar": "نشط" },
+    "leavePolicy.filterAllStatus": { "en": "All Statuses", "ar": "جميع الحالات" },
+    "leavePolicy.filterAllTypes": { "en": "All Leave Types", "ar": "جميع أنواع الإجازات" },
+    "leavePolicy.filterInactive": { "en": "Inactive", "ar": "غير نشط" },
+    "leavePolicy.filterLeaveType": { "en": "Leave Type", "ar": "نوع الإجازة" },
+    "leavePolicy.filterStatus": { "en": "Status", "ar": "الحالة" },
+    "leavePolicy.generalSection": { "en": "General", "ar": "عام" },
+    "leavePolicy.inactive": { "en": "Inactive", "ar": "غير نشط" },
+    "leavePolicy.leaveType": { "en": "Leave Type", "ar": "نوع الإجازة" },
+    "leavePolicy.leaveTypeLabel": { "en": "Leave Type", "ar": "نوع الإجازة" },
+    "leavePolicy.loadError": { "en": "Failed to load leave policies.", "ar": "فشل تحميل سياسات الإجازة." },
+    "leavePolicy.maxDaysPerYear": { "en": "Max Days per Year", "ar": "الحد الأقصى للأيام سنوياً" },
+    "leavePolicy.maxDaysPerYearLabel": { "en": "Max Days per Year", "ar": "الحد الأقصى للأيام سنوياً" },
+    "leavePolicy.maxNegativeDays": { "en": "Max Negative Days", "ar": "الحد الأقصى للأيام السالبة" },
+    "leavePolicy.maxNegativeDaysLabel": { "en": "Max Negative Days", "ar": "الحد الأقصى للأيام السالبة" },
+    "leavePolicy.noPolicies": { "en": "No leave policies yet", "ar": "لا توجد سياسات إجازة بعد" },
+    "leavePolicy.noPoliciesDescription": { "en": "Create the first policy to define leave rules.", "ar": "أنشئ أول سياسة لتحديد قواعد الإجازة." },
+    "leavePolicy.noPoliciesFiltered": { "en": "No policies match the current filters.", "ar": "لا توجد سياسات مطابقة لعوامل التصفية الحالية." },
+    "leavePolicy.of": { "en": "of", "ar": "من" },
+    "leavePolicy.records": { "en": "records", "ar": "سجلات" },
+    "leavePolicy.requiresBalance": { "en": "Requires Balance", "ar": "يتطلب رصيداً" },
+    "leavePolicy.requiresBalanceLabel": { "en": "Requires balance", "ar": "يتطلب رصيداً" },
+    "leavePolicy.showing": { "en": "Showing", "ar": "عرض" },
+    "leavePolicy.status": { "en": "Status", "ar": "الحالة" },
+    "leavePolicy.subtitle": { "en": "Manage leave policies and entitlement rules", "ar": "إدارة سياسات الإجازة وقواعد الاستحقاق" },
+    "leavePolicy.title": { "en": "Leave Policies", "ar": "سياسات الإجازة" },
+    "leavePolicy.updateError": { "en": "Failed to update the leave policy.", "ar": "فشل تحديث سياسة الإجازة." },
+    "leavePolicy.updateSuccess": { "en": "Leave policy updated successfully.", "ar": "تم تحديث سياسة الإجازة بنجاح." },
+    "leavePolicy.valueMustBeNonNegative": { "en": "Value cannot be negative", "ar": "لا يمكن أن تكون القيمة سالبة" },
+    "leaveBalance.balanceDetails": { "en": "Balance Details", "ar": "تفاصيل الرصيد" },
+    "leaveBalance.create": { "en": "Create Balance", "ar": "إنشاء رصيد" },
+    "leaveBalance.createError": { "en": "Failed to create the leave balance.", "ar": "فشل إنشاء رصيد الإجازات." },
+    "leaveBalance.createSuccess": { "en": "Leave balance created successfully.", "ar": "تم إنشاء رصيد الإجازات بنجاح." },
+    "leaveBalance.createTitle": { "en": "Create Leave Balance", "ar": "إنشاء رصيد إجازات" },
+    "leaveBalance.deleteError": { "en": "Failed to delete the leave balance.", "ar": "فشل حذف رصيد الإجازات." },
+    "leaveBalance.deleteMessage": { "en": "Are you sure you want to delete this balance?", "ar": "هل أنت متأكد من حذف هذا الرصيد؟" },
+    "leaveBalance.deleteSuccess": { "en": "Leave balance deleted successfully.", "ar": "تم حذف رصيد الإجازات بنجاح." },
+    "leaveBalance.deleteTitle": { "en": "Delete Leave Balance", "ar": "حذف رصيد إجازات" },
+    "leaveBalance.editTitle": { "en": "Edit Leave Balance", "ar": "تعديل رصيد إجازات" },
+    "leaveBalance.invalidEmployee": { "en": "Invalid employee selection.", "ar": "اختيار الموظف غير صالح." },
+    "leaveBalance.invalidParameters": { "en": "Invalid page address parameters.", "ar": "معاملات غير صالحة في عنوان الصفحة." },
+    "leaveBalance.loadError": { "en": "Failed to load leave balances.", "ar": "فشل تحميل أرصدة الإجازات." },
+    "leaveBalance.noBalances": { "en": "No leave balances found", "ar": "لا توجد أرصدة إجازات" },
+    "leaveBalance.noBalancesDescription": { "en": "Create a balance to start tracking leave entitlements for this employee.", "ar": "أنشئ رصيداً لبدء متابعة مستحقات إجازات هذا الموظف." },
+    "leaveBalance.selectLeaveType": { "en": "Select leave type", "ar": "اختر نوع الإجازة" },
+    "leaveBalance.subtitle": { "en": "Track leave balances by employee and year", "ar": "متابعة أرصدة الإجازات حسب الموظف والسنة" },
+    "leaveBalance.title": { "en": "Leave Balances", "ar": "أرصدة الإجازات" },
+    "leaveBalance.updateError": { "en": "Failed to update the leave balance.", "ar": "فشل تحديث رصيد الإجازات." },
+    "leaveBalance.updateSuccess": { "en": "Leave balance updated successfully.", "ar": "تم تحديث رصيد الإجازات بنجاح." },
+    "leaveDocuments.addDocument": { "en": "Upload Document", "ar": "رفع مستند" },
+    "leaveDocuments.category": { "en": "Category", "ar": "الفئة" },
+    "leaveDocuments.date": { "en": "Date", "ar": "التاريخ" },
+    "leaveDocuments.deleteAttachment": { "en": "Delete Attachment", "ar": "حذف المرفق" },
+    "leaveDocuments.deleteAttachmentConfirm": { "en": "Are you sure you want to delete this attachment?", "ar": "هل أنت متأكد من حذف هذا المرفق؟" },
+    "leaveDocuments.download": { "en": "Download", "ar": "تحميل" },
+    "leaveDocuments.fileName": { "en": "File Name", "ar": "اسم الملف" },
+    "leaveDocuments.noDocuments": { "en": "No documents found", "ar": "لا توجد مستندات" },
+    "leaveDocuments.noDocumentsDescription": { "en": "Upload a document to attach it to this leave request.", "ar": "ارفع مستنداً لإرفاقه بطلب الإجازة هذا." },
+    "leaveDocuments.preview": { "en": "Preview", "ar": "معاينة" },
+    "leaveDocuments.subtitle": { "en": "Upload and manage documents related to this leave request", "ar": "رفع وإدارة المستندات المتعلقة بطلب الإجازة هذا" },
+    "leaveDocuments.title": { "en": "Leave Documents", "ar": "مستندات الإجازة" },
+    "leaveDocuments.uploadDocument": { "en": "Upload Document", "ar": "رفع مستند" }
+  },
+  "reuse": [
+    {
+      "usedKey": "leavePolicy.edit",
+      "existingKey": "common.edit",
+      "files": [
+        "src/features/leave/pages/LeavePoliciesPage.tsx",
+        "src/features/leave/pages/LeaveBalanceListPage.tsx"
+      ],
+      "action": "needs-coordinator"
+    },
+    {
+      "usedKey": "leavePolicy.delete",
+      "existingKey": "common.delete",
+      "files": [
+        "src/features/leave/pages/LeavePoliciesPage.tsx",
+        "src/features/leave/pages/LeaveBalanceListPage.tsx"
+      ],
+      "action": "needs-coordinator"
+    },
+    {
+      "usedKey": "leaveBalance.delete",
+      "existingKey": "common.delete",
+      "files": [
+        "src/features/leave/pages/LeaveBalanceListPage.tsx"
+      ],
+      "action": "needs-coordinator"
+    }
+  ],
+  "componentFixes": [
+    {
+      "file": "src/features/leave/pages/LeavePoliciesPage.tsx",
+      "line": 413,
+      "description": "Row-action tooltip/aria-label t(\"leavePolicy.edit\") at lines 413 and 416 repointed to t(\"common.edit\") (exact EN/AR match \"Edit\"/\"تعديل\"); avoids a namespace-local duplicate and removes the raw-key render immediately."
+    },
+    {
+      "file": "src/features/leave/pages/LeavePoliciesPage.tsx",
+      "line": 433,
+      "description": "Row-action tooltip/aria-label t(\"leavePolicy.delete\") at lines 433 and 437, plus ConfirmDialog confirmLabel at line 473, repointed to t(\"common.delete\") (\"Delete\"/\"حذف\")."
+    },
+    {
+      "file": "src/features/leave/pages/LeaveBalanceListPage.tsx",
+      "line": 599,
+      "description": "Balance-row edit tooltip/aria-label wrongly used t(\"leavePolicy.edit\") (policy key on balance rows) at lines 599 and 602; repointed to t(\"common.edit\")."
+    },
+    {
+      "file": "src/features/leave/pages/LeaveBalanceListPage.tsx",
+      "line": 619,
+      "description": "Balance-row delete tooltip/aria-label wrongly used t(\"leavePolicy.delete\") at lines 619 and 623; repointed to t(\"common.delete\")."
+    },
+    {
+      "file": "src/features/leave/pages/LeaveBalanceListPage.tsx",
+      "line": 788,
+      "description": "Delete ConfirmDialog confirmLabel t(\"leaveBalance.delete\") repointed to t(\"common.delete\") so the reuse entry no longer blocks rendering."
+    }
+  ],
+  "notes": "Scope: all 83 keys flagged in scripts/i18n-audit-report.json missingEn (== missingAr) for leavePolicy.* (49), leaveBalance.* (21), leaveDocuments.* (13). 80 authored here; 3 marked reuse because common.edit/common.delete are exact EN+AR matches and their only call sites live in files I own, which I repointed (componentFixes) - so no raw key can render even if the coordinator skips them. No interpolation placeholders exist in any of these keys (no t(key, {...}) usages found in src/). Terminology mirrors existing ar entries: سياسات الإجازة/سياسة الإجازة, أرصدة الإجازات/رصيد الإجازات, نوع الإجازة, نشط/غير نشط, مسح عوامل التصفية, عرض/من/سجلات, حذف المرفق. Deliberately NOT reused (namespace-local copies are the established convention, see attendance.policy.*): clearFilters, showing/of/records, active/inactive, valueMustBeNonNegative (attendance.policy.valueMustBeNonNegative has identical text but no generic common.* equivalent; leave schemas already use common.* for generic messages, so coordinator may alternatively alias). Shared-file dependency: src/components/LeaveAttachmentsSection.tsx (owned by G2) holds ALL 13 leaveDocuments.* call sites - I could not edit it, so those keys must be added by the coordinator exactly as authored; note also that its getFileCategory() renders untranslated English literals (Image/PDF/Document/Text/File) in the Category column and line 341 uses t(\"employee.delete\") as the attachment delete tooltip - both are G2/coordinator component concerns, not key gaps. leaveBalance.create wording \"Create Balance\" parallels attendance.policy.create \"Create Policy\"; leaveDocuments.title/subtitle use leave-scoped wording (\"Leave Documents\") rather than employeeDocuments.title since this section renders inside a leave request page."
+}

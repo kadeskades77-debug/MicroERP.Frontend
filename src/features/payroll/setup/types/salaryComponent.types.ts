@@ -20,8 +20,8 @@ export interface SalaryComponentDto {
   nameAr: string;
   nameEn: string;
   code: string;
-  type: SalaryComponentType;
-  calculationType: CalculationType;
+  type: SalaryComponentType | null;
+  calculationType: CalculationType | null;
   isTaxable: boolean;
   isAttendanceRelated: boolean;
   isDefault: boolean;

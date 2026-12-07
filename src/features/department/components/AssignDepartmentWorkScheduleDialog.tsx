@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import {
   Button,
@@ -16,8 +16,8 @@ import {
 
 import { useTranslation } from "../../../app/i18n";
 import { useSnackbar } from "../../../app/providers/SnackbarContext";
-import { useWorkSchedules } from "../../employee/hooks/useWorkSchedules";
 import { useUpdateDepartmentEmployeesWorkSchedule } from "../../employee/hooks/useUpdateDepartmentEmployeesWorkSchedule";
+import { useWorkSchedules } from "../../work-schedule/hooks/useWorkSchedules";
 
 interface AssignDepartmentWorkScheduleDialogProps {
   open: boolean;
@@ -38,6 +38,8 @@ export function AssignDepartmentWorkScheduleDialog({
   const assignMutation = useUpdateDepartmentEmployeesWorkSchedule();
 
   const [selectedScheduleId, setSelectedScheduleId] = useState<number>(0);
+  const titleId = useId();
+  const descriptionId = useId();
 
   function handleClose() {
     setSelectedScheduleId(0);
@@ -66,12 +68,23 @@ export function AssignDepartmentWorkScheduleDialog({
   }
 
   return (
-    <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ fontWeight: 600 }}>
+    <Dialog
+      open={open}
+      onClose={handleClose}
+      maxWidth="sm"
+      fullWidth
+      aria-labelledby={titleId}
+      aria-describedby={descriptionId}
+    >
+      <DialogTitle id={titleId} sx={{ fontWeight: 600 }}>
         {t("department.assignWorkScheduleTitle")}
       </DialogTitle>
       <DialogContent>
-        <Typography variant="body2" sx={{ mb: 2, color: "text.secondary" }}>
+        <Typography
+          id={descriptionId}
+          variant="body2"
+          sx={{ mb: 2, color: "text.secondary" }}
+        >
           {t("department.assignWorkScheduleDescription")}
         </Typography>
         <Typography variant="body2" sx={{ fontWeight: 600, mb: 2 }}>

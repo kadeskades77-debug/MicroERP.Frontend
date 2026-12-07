@@ -9,7 +9,9 @@ import {
   ConfirmDialog,
   DetailRow,
   PageError,
+  PageHeader,
   PageLoading,
+  PageShell,
   SectionCard,
 } from "../../../components";
 import { useAuthStore } from "../../auth/store/authStore";
@@ -87,9 +89,9 @@ export function VacancyDetailPage() {
 
   if (isError || !data?.data) {
     return (
-      <Box sx={{ maxWidth: 1400 }}>
+      <PageShell width="list">
         <PageError message={error?.message ?? t("recruitment.common.loadError")} />
-      </Box>
+      </PageShell>
     );
   }
 
@@ -162,77 +164,60 @@ export function VacancyDetailPage() {
   }
 
   return (
-    <Box sx={{ maxWidth: 1400 }}>
-      <Box
-        sx={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "flex-start",
-          gap: 2,
-          flexWrap: "wrap",
-          mb: 3,
-        }}
-      >
-        <Box>
-          <Typography variant="h4" sx={{ fontWeight: 700 }}>
-            {title}
-          </Typography>
-          <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.5 }}>
-            {vacancy.code}
-          </Typography>
-        </Box>
-        <Box
-          sx={{
-            display: "flex",
-            gap: 1,
-            flexWrap: "wrap",
-            marginInlineStart: "auto",
-          }}
-        >
-          <Button
-            variant="outlined"
-            onClick={() => navigate("/recruitment/vacancies")}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
-          >
-            {t("recruitment.common.backToList")}
-          </Button>
-          {canUpdate && isEditable && (
+    <PageShell width="list">
+      <PageHeader
+        title={title}
+        subtitle={vacancy.code}
+        breadcrumbs={breadcrumbs}
+        actions={
+          <>
             <Button
               variant="outlined"
-              onClick={() => navigate(`/recruitment/vacancies/${vacancyId}/edit`)}
+              onClick={() => navigate("/recruitment/vacancies")}
+              sx={{ color: "text.secondary" }}
             >
-              {t("recruitment.common.edit")}
+              {t("recruitment.common.backToList")}
             </Button>
-          )}
-          {canPublish && canPublishCurrent && (
-            <Button
-              variant="contained"
-              color="primary"
-              onClick={() => setConfirmAction("publish")}
-            >
-              {t("recruitment.vacancies.publish")}
-            </Button>
-          )}
-          {canClose && canCloseCurrent && (
-            <Button
-              variant="outlined"
-              color="warning"
-              onClick={() => setConfirmAction("close")}
-            >
-              {t("recruitment.vacancies.close")}
-            </Button>
-          )}
-          {canDelete && canDeleteCurrent && (
-            <Button
-              variant="outlined"
-              color="error"
-              onClick={() => setConfirmAction("delete")}
-            >
-              {t("recruitment.vacancies.delete")}
-            </Button>
-          )}
-        </Box>
-      </Box>
+            {canUpdate && isEditable && (
+              <Button
+                variant="outlined"
+                onClick={() =>
+                  navigate(`/recruitment/vacancies/${vacancyId}/edit`)
+                }
+              >
+                {t("recruitment.common.edit")}
+              </Button>
+            )}
+            {canPublish && canPublishCurrent && (
+              <Button
+                variant="contained"
+                color="primary"
+                onClick={() => setConfirmAction("publish")}
+              >
+                {t("recruitment.vacancies.publish")}
+              </Button>
+            )}
+            {canClose && canCloseCurrent && (
+              <Button
+                variant="outlined"
+                color="warning"
+                onClick={() => setConfirmAction("close")}
+              >
+                {t("recruitment.vacancies.close")}
+              </Button>
+            )}
+            {canDelete && canDeleteCurrent && (
+              <Button
+                variant="outlined"
+                color="error"
+                onClick={() => setConfirmAction("delete")}
+              >
+                {t("recruitment.vacancies.delete")}
+              </Button>
+            )}
+          </>
+        }
+      />
 
       <SectionCard sx={{ mb: 3 }}>
         <Box
@@ -412,6 +397,6 @@ export function VacancyDetailPage() {
         onConfirm={runAction}
         onCancel={() => setConfirmAction(null)}
       />
-    </Box>
+    </PageShell>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 
 import {
   Box,
@@ -18,12 +18,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { hasPermission, permissions } from "../../../app/authorization";
 import { useTranslation } from "../../../app/i18n";
 import { useSnackbar } from "../../../app/providers/SnackbarContext";
-import {
-  PageError,
-  PageHeader,
-  PageLoading,
-  SectionCard,
-} from "../../../components";
+import { AccessDenied, PageError, PageHeader, PageLoading, PageShell, SectionCard } from "../../../components";
 import { useAuthStore } from "../../auth/store/authStore";
 import { useUpdateWorkSchedule } from "../hooks/useUpdateWorkSchedule";
 import { useWorkSchedule } from "../hooks/useWorkSchedule";
@@ -31,6 +26,9 @@ import {
   updateWorkScheduleSchema,
   type UpdateWorkScheduleFormData,
 } from "../schemas/workScheduleSchemas";
+
+const toTimeOnly = (value: string | undefined): string | undefined =>
+  value !== undefined && /^\d{2}:\d{2}$/.test(value) ? `${value}:00` : value;
 
 export function UpdateWorkSchedulePage() {
   const { t } = useTranslation();
@@ -50,8 +48,6 @@ export function UpdateWorkSchedulePage() {
   );
 
   const schedule = data;
-
-  const [secondShiftEnabled, setSecondShiftEnabled] = useState(false);
 
   const schema = useMemo(() => updateWorkScheduleSchema(t), [t]);
 
@@ -93,13 +89,12 @@ export function UpdateWorkSchedulePage() {
         earlyLeaveGraceMinutes: schedule.earlyLeaveGraceMinutes,
         minimumWorkMinutes: schedule.minimumWorkMinutes,
       });
-      setSecondShiftEnabled(hasSecondShift);
     }
   }, [schedule, reset]);
 
   if (!canUpdate) {
     return (
-      <Box sx={{ maxWidth: 800 }}>
+      <PageShell width="narrow">
         <PageHeader
           title={t("workSchedule.editTitle")}
           breadcrumbs={[
@@ -108,12 +103,8 @@ export function UpdateWorkSchedulePage() {
             { label: t("workSchedule.editTitle") },
           ]}
         />
-        <SectionCard sx={{ p: 4, textAlign: "center" }}>
-          <Typography variant="body1" color="text.secondary">
-            {t("common.accessDenied")}
-          </Typography>
-        </SectionCard>
-      </Box>
+        <SectionCard><AccessDenied /></SectionCard>
+      </PageShell>
     );
   }
 
@@ -130,13 +121,13 @@ export function UpdateWorkSchedulePage() {
         dto: {
           name: data.name,
           isDefault: data.isDefault,
-          firstShiftStart: data.firstShiftStart,
-          firstShiftEnd: data.firstShiftEnd,
-          secondShiftStart: secondShiftEnabled
-            ? data.secondShiftStart
+          firstShiftStart: toTimeOnly(data.firstShiftStart),
+          firstShiftEnd: toTimeOnly(data.firstShiftEnd),
+          secondShiftStart: data.secondShiftEnabled
+            ? toTimeOnly(data.secondShiftStart)
             : undefined,
-          secondShiftEnd: secondShiftEnabled
-            ? data.secondShiftEnd
+          secondShiftEnd: data.secondShiftEnabled
+            ? toTimeOnly(data.secondShiftEnd)
             : undefined,
           lateGraceMinutes: data.lateGraceMinutes,
           earlyLeaveGraceMinutes: data.earlyLeaveGraceMinutes,
@@ -160,7 +151,7 @@ export function UpdateWorkSchedulePage() {
   }
 
   return (
-    <Box sx={{ maxWidth: 800 }}>
+    <PageShell width="narrow">
       <PageHeader
         title={t("workSchedule.editTitle")}
         subtitle={schedule.name}
@@ -262,58 +253,66 @@ export function UpdateWorkSchedulePage() {
             {t("workSchedule.secondShiftOptional")}
           </Typography>
 
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={secondShiftEnabled}
-                onChange={(e) => setSecondShiftEnabled(e.target.checked)}
-              />
-            }
-            label={t("workSchedule.enableSecondShift")}
-            sx={{ mb: 2 }}
-          />
+          <Controller
+            name="secondShiftEnabled"
+            control={control}
+            render={({ field }) => (
+              <>
+                <FormControlLabel
+                  control={
+                    <Checkbox
+                      checked={field.value ?? false}
+                      onChange={(e) => field.onChange(e.target.checked)}
+                    />
+                  }
+                  label={t("workSchedule.enableSecondShift")}
+                  sx={{ mb: 2 }}
+                />
 
-          {secondShiftEnabled && (
-            <>
-              <Divider sx={{ mb: 2.5 }} />
-              <Grid container spacing={2.5}>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <Controller
-                    name="secondShiftStart"
-                    control={control}
-                    render={({ field }) => (
-                      <TextField
-                        {...field}
-                        label={t("workSchedule.startTime")}
-                        type="time"
-                        fullWidth
-                        slotProps={{ inputLabel: { shrink: true } }}
-                        error={!!errors.secondShiftStart}
-                        helperText={errors.secondShiftStart?.message}
-                      />
-                    )}
-                  />
-                </Grid>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <Controller
-                    name="secondShiftEnd"
-                    control={control}
-                    render={({ field }) => (
-                      <TextField
-                        {...field}
-                        label={t("workSchedule.endTime")}
-                        type="time"
-                        fullWidth
-                        slotProps={{ inputLabel: { shrink: true } }}
-                        error={!!errors.secondShiftEnd}
-                        helperText={errors.secondShiftEnd?.message}
-                      />
-                    )}
-                  />
-                </Grid>
-              </Grid>
-            </>
-          )}
+                {field.value && (
+                  <>
+                    <Divider sx={{ mb: 2.5 }} />
+                    <Grid container spacing={2.5}>
+                      <Grid size={{ xs: 12, sm: 6 }}>
+                        <Controller
+                          name="secondShiftStart"
+                          control={control}
+                          render={({ field: startField }) => (
+                            <TextField
+                              {...startField}
+                              label={t("workSchedule.startTime")}
+                              type="time"
+                              fullWidth
+                              slotProps={{ inputLabel: { shrink: true } }}
+                              error={!!errors.secondShiftStart}
+                              helperText={errors.secondShiftStart?.message}
+                            />
+                          )}
+                        />
+                      </Grid>
+                      <Grid size={{ xs: 12, sm: 6 }}>
+                        <Controller
+                          name="secondShiftEnd"
+                          control={control}
+                          render={({ field: endField }) => (
+                            <TextField
+                              {...endField}
+                              label={t("workSchedule.endTime")}
+                              type="time"
+                              fullWidth
+                              slotProps={{ inputLabel: { shrink: true } }}
+                              error={!!errors.secondShiftEnd}
+                              helperText={errors.secondShiftEnd?.message}
+                            />
+                          )}
+                        />
+                      </Grid>
+                    </Grid>
+                  </>
+                )}
+              </>
+            )}
+          />
         </SectionCard>
 
         <SectionCard sx={{ mb: 3 }}>
@@ -332,7 +331,7 @@ export function UpdateWorkSchedulePage() {
                     label={t("workSchedule.lateGraceLabel")}
                     type="number"
                     fullWidth
-                    inputProps={{ min: 0 }}
+                    slotProps={{ htmlInput: { min: 0 } }}
                     onChange={(e) => field.onChange(Number(e.target.value))}
                     error={!!errors.lateGraceMinutes}
                     helperText={errors.lateGraceMinutes?.message}
@@ -350,7 +349,7 @@ export function UpdateWorkSchedulePage() {
                     label={t("workSchedule.earlyLeaveGraceLabel")}
                     type="number"
                     fullWidth
-                    inputProps={{ min: 0 }}
+                    slotProps={{ htmlInput: { min: 0 } }}
                     onChange={(e) => field.onChange(Number(e.target.value))}
                     error={!!errors.earlyLeaveGraceMinutes}
                     helperText={errors.earlyLeaveGraceMinutes?.message}
@@ -368,7 +367,7 @@ export function UpdateWorkSchedulePage() {
                     label={t("workSchedule.minimumWorkLabel")}
                     type="number"
                     fullWidth
-                    inputProps={{ min: 1 }}
+                    slotProps={{ htmlInput: { min: 1 } }}
                     onChange={(e) => field.onChange(Number(e.target.value))}
                     error={!!errors.minimumWorkMinutes}
                     helperText={errors.minimumWorkMinutes?.message}
@@ -383,7 +382,7 @@ export function UpdateWorkSchedulePage() {
           <Button
             variant="outlined"
             onClick={() => void navigate(`/work-schedules/${scheduleId}`)}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
+            sx={{ color: "text.secondary" }}
           >
             {t("common.cancel")}
           </Button>
@@ -401,6 +400,6 @@ export function UpdateWorkSchedulePage() {
           </Button>
         </Box>
       </form>
-    </Box>
+    </PageShell>
   );
 }

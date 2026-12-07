@@ -9,7 +9,9 @@ import {
   ConfirmDialog,
   DetailRow,
   PageError,
+  PageHeader,
   PageLoading,
+  PageShell,
   SectionCard,
 } from "../../../components";
 import { useAuthStore } from "../../auth/store/authStore";
@@ -107,9 +109,9 @@ export function OfferDetailPage() {
 
   if (isError || !data?.data) {
     return (
-      <Box sx={{ maxWidth: 1400 }}>
+      <PageShell width="list">
         <PageError message={error?.message ?? t("recruitment.common.loadError")} />
-      </Box>
+      </PageShell>
     );
   }
 
@@ -245,105 +247,86 @@ export function OfferDetailPage() {
   }
 
   return (
-    <Box sx={{ maxWidth: 1400 }}>
-      <Box
-        sx={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "flex-start",
-          gap: 2,
-          flexWrap: "wrap",
-          mb: 3,
-        }}
-      >
-        <Box>
-          <Typography variant="h4" sx={{ fontWeight: 700 }}>
-            {offer.candidateName ?? t("recruitment.offers.detailsTitle")}
-          </Typography>
-          <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.5 }}>
-            {offer.vacancyTitle ?? "—"}
-          </Typography>
-        </Box>
-        <Box
-          sx={{
-            display: "flex",
-            gap: 1,
-            flexWrap: "wrap",
-            marginInlineStart: "auto",
-          }}
-        >
-          <Button
-            variant="outlined"
-            onClick={() => navigate("/recruitment/offers")}
-            sx={{ borderColor: "divider", color: "text.secondary" }}
-          >
-            {t("recruitment.common.backToList")}
-          </Button>
-          <Button
-            variant="outlined"
-            onClick={() =>
-              navigate(`/recruitment/applications/${offer.jobApplicationId}`)
-            }
-            sx={{ borderColor: "divider", color: "text.secondary" }}
-          >
-            {t("recruitment.offers.viewApplication")}
-          </Button>
-          {canEditCurrent && (
-            <Button variant="outlined" onClick={() => setEditOpen(true)}>
-              {t("recruitment.common.edit")}
-            </Button>
-          )}
-          {canSendCurrent && (
-            <Button
-              variant="contained"
-              onClick={() => setConfirmAction("send")}
-              disabled={sendOffer.isPending}
-            >
-              {t("recruitment.offers.send")}
-            </Button>
-          )}
-          {canAcceptCurrent && (
-            <Button
-              variant="contained"
-              color="success"
-              onClick={() => setNotesAction("accept")}
-              disabled={acceptOffer.isPending}
-            >
-              {t("recruitment.offers.accept")}
-            </Button>
-          )}
-          {canRejectCurrent && (
+    <PageShell width="list">
+      <PageHeader
+        title={offer.candidateName ?? t("recruitment.offers.detailsTitle")}
+        subtitle={offer.vacancyTitle ?? "—"}
+        breadcrumbs={breadcrumbs}
+        actions={
+          <>
             <Button
               variant="outlined"
-              color="error"
-              onClick={() => setNotesAction("reject")}
-              disabled={rejectOffer.isPending}
+              onClick={() => navigate("/recruitment/offers")}
+              sx={{ color: "text.secondary" }}
             >
-              {t("recruitment.offers.reject")}
+              {t("recruitment.common.backToList")}
             </Button>
-          )}
-          {canWithdrawCurrent && (
             <Button
               variant="outlined"
-              color="warning"
-              onClick={() => setNotesAction("withdraw")}
-              disabled={withdrawOffer.isPending}
+              onClick={() =>
+                navigate(`/recruitment/applications/${offer.jobApplicationId}`)
+              }
+              sx={{ color: "text.secondary" }}
             >
-              {t("recruitment.offers.withdraw")}
+              {t("recruitment.offers.viewApplication")}
             </Button>
-          )}
-          {canDeleteCurrent && (
-            <Button
-              variant="outlined"
-              color="error"
-              onClick={() => setConfirmAction("delete")}
-              disabled={deleteOffer.isPending}
-            >
-              {t("recruitment.offers.delete")}
-            </Button>
-          )}
-        </Box>
-      </Box>
+            {canEditCurrent && (
+              <Button variant="outlined" onClick={() => setEditOpen(true)}>
+                {t("recruitment.common.edit")}
+              </Button>
+            )}
+            {canSendCurrent && (
+              <Button
+                variant="contained"
+                onClick={() => setConfirmAction("send")}
+                disabled={sendOffer.isPending}
+              >
+                {t("recruitment.offers.send")}
+              </Button>
+            )}
+            {canAcceptCurrent && (
+              <Button
+                variant="contained"
+                color="success"
+                onClick={() => setNotesAction("accept")}
+                disabled={acceptOffer.isPending}
+              >
+                {t("recruitment.offers.accept")}
+              </Button>
+            )}
+            {canRejectCurrent && (
+              <Button
+                variant="outlined"
+                color="error"
+                onClick={() => setNotesAction("reject")}
+                disabled={rejectOffer.isPending}
+              >
+                {t("recruitment.offers.reject")}
+              </Button>
+            )}
+            {canWithdrawCurrent && (
+              <Button
+                variant="outlined"
+                color="warning"
+                onClick={() => setNotesAction("withdraw")}
+                disabled={withdrawOffer.isPending}
+              >
+                {t("recruitment.offers.withdraw")}
+              </Button>
+            )}
+            {canDeleteCurrent && (
+              <Button
+                variant="outlined"
+                color="error"
+                onClick={() => setConfirmAction("delete")}
+                disabled={deleteOffer.isPending}
+              >
+                {t("recruitment.offers.delete")}
+              </Button>
+            )}
+          </>
+        }
+      />
 
       <SectionCard sx={{ mb: 3 }}>
         <Box
@@ -493,6 +476,6 @@ export function OfferDetailPage() {
         editingOffer={offer}
         onClose={() => setEditOpen(false)}
       />
-    </Box>
+    </PageShell>
   );
 }
