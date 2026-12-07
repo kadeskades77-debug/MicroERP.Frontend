@@ -66,6 +66,11 @@ const catalog = [
   },
 ];
 
+interface ActorEffectiveGroup {
+  key: string;
+  source: "Direct" | "RoleDerived" | "Both";
+}
+
 interface BulkState {
   deleteCalls: number;
   targetGroupGets: number;
@@ -75,6 +80,7 @@ interface BulkState {
 function installHandlers(
   actorKeys: string[],
   targetKeys: string[],
+  actorEffectiveGroups?: ActorEffectiveGroup[],
 ): BulkState {
   const state: BulkState = {
     deleteCalls: 0,
@@ -93,6 +99,20 @@ function installHandlers(
       state.actorGroupGets += 1;
       return HttpResponse.json(apiSuccess(actorKeys));
     }),
+    http.get(`*/UserPermission/${ACTOR_ID}/groups/effective`, () =>
+      HttpResponse.json(
+        apiSuccess(
+          actorEffectiveGroups ??
+            actorKeys.map((key, index) => ({
+              permissionGroupId: index + 1,
+              key,
+              name:
+                catalog.find((group) => group.key === key)?.name ?? key,
+              source: "Direct" as const,
+            })),
+        ),
+      ),
+    ),
     http.delete(`*/UserPermission/${TARGET_ID}/groups`, () => {
       state.deleteCalls += 1;
       return HttpResponse.json(apiSuccess(null));
@@ -242,6 +262,43 @@ describe("ManagePermissionGroupsDialog bulk removal", () => {
       screen.queryByRole("button", { name: BULK_LABEL_EN }),
     ).not.toBeInTheDocument();
     expect(state.deleteCalls).toBe(0);
+  });
+
+  it("offers the bulk action when the actor owns the targets only through a role", async () => {
+    const state = installHandlers([], ["Operations", "Payroll"], [
+      { key: "Operations", source: "RoleDerived" },
+      { key: "Payroll", source: "RoleDerived" },
+    ]);
+    await renderDialog(
+      makeUser({ permissions: [DELETE_PERMISSION] }),
+    );
+
+    const button = bulkButton(BULK_LABEL_EN);
+    expect(button).toBeInTheDocument();
+
+    await userEvent.click(button);
+    const confirm = openConfirmDialog(BULK_TITLE_EN);
+    await userEvent.click(
+      within(confirm).getByRole("button", { name: BULK_LABEL_EN }),
+    );
+
+    await waitFor(() => expect(state.deleteCalls).toBe(1));
+  });
+
+  it("shows a single-removal control when the actor owns the group only through a role", async () => {
+    installHandlers([], ["Operations"], [
+      { key: "Operations", source: "RoleDerived" },
+    ]);
+    await renderDialog(
+      makeUser({ permissions: [DELETE_PERMISSION] }),
+    );
+
+    const label = await screen.findByText("Operations");
+    const chip = label.closest(".MuiChip-root");
+    expect(chip?.querySelector(".MuiChip-deleteIcon")).not.toBeNull();
+    expect(
+      screen.queryByRole("button", { name: BULK_LABEL_EN }),
+    ).toBeInTheDocument();
   });
 
   it("hides the bulk action without UserPermissionGroup.Delete", async () => {

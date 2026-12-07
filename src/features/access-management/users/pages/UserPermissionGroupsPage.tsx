@@ -141,16 +141,29 @@ export function UserPermissionGroupsPage() {
   } = useAllPermissionGroups(canViewCatalog);
 
   const actorUserId = useMemo(() => getAuthenticatedUserId(), []);
-  const needsOwnershipScope = !isSuperAdmin && (canAssign || canRemove);
+  // Assignment ownership stays direct-only (the backend Add rule);
+  // removal ownership mirrors the backend Remove rule and therefore
+  // uses the actor's effective groups (direct OR role-derived).
+  const needsAssignScope = !isSuperAdmin && canAssign;
+  const needsRemoveScope = !isSuperAdmin && canRemove;
   const {
     data: actorScopeData,
-    isError: scopeError,
+    isError: assignScopeError,
   } = useUserPermissionGroups(
-    needsOwnershipScope && actorUserId ? actorUserId : "",
-    needsOwnershipScope,
+    needsAssignScope && actorUserId ? actorUserId : "",
+    needsAssignScope,
   );
-  const scopeUnavailable =
-    needsOwnershipScope && (!actorUserId || scopeError);
+  const {
+    data: actorEffectiveScopeData,
+    isError: removeScopeError,
+  } = useUserEffectivePermissionGroups(
+    needsRemoveScope && actorUserId ? actorUserId : "",
+    needsRemoveScope,
+  );
+  const assignScopeUnavailable =
+    needsAssignScope && (!actorUserId || assignScopeError);
+  const removeScopeUnavailable =
+    needsRemoveScope && (!actorUserId || removeScopeError);
 
   const user = userData?.data ?? null;
   const assignedKeys = useMemo(
@@ -166,6 +179,13 @@ export function UserPermissionGroupsPage() {
   const actorKeys = useMemo(
     () => new Set(actorScopeData?.data ?? []),
     [actorScopeData],
+  );
+  const actorEffectiveKeys = useMemo(
+    () =>
+      new Set(
+        (actorEffectiveScopeData?.data ?? []).map((group) => group.key),
+      ),
+    [actorEffectiveScopeData],
   );
 
   const directEntries = useMemo<EffectiveGroupEntry[]>(
@@ -254,9 +274,9 @@ export function UserPermissionGroupsPage() {
     if (!canRemove) return false;
     if (isProtectedSuperAdminGroupKey(key)) return false;
     if (isRequired) return false;
-    if (scopeUnavailable) return false;
+    if (removeScopeUnavailable) return false;
     if (isSuperAdmin) return true;
-    return actorKeys.has(key);
+    return actorEffectiveKeys.has(key);
   }
 
   function handleToggleSelect(key: string) {
@@ -467,7 +487,7 @@ export function UserPermissionGroupsPage() {
           </Typography>
         )}
 
-        {canRemove && scopeUnavailable && (
+        {canRemove && removeScopeUnavailable && (
           <Typography
             variant="caption"
             color="text.secondary"
@@ -536,7 +556,7 @@ export function UserPermissionGroupsPage() {
 
     return (
       <>
-        {scopeUnavailable && (
+        {assignScopeUnavailable && (
           <Typography
             variant="body2"
             color="text.secondary"

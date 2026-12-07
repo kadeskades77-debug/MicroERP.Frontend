@@ -30,6 +30,7 @@ import {
   PageShell,
   SectionCard,
 } from "../../../components";
+import { getApiErrorMessage } from "../../../services/api/apiError";
 import { useAuthStore } from "../../auth/store/authStore";
 import { useEmployee } from "../../employee/hooks/useEmployee";
 import { useWorkSchedule } from "../../work-schedule/hooks/useWorkSchedule";
@@ -246,8 +247,11 @@ export function CreateAttendanceCorrectionPage() {
             showError(result.message || t("attendance.correctionCreateError"));
           }
         },
-        onError: () => {
-          const message = t("attendance.correctionCreateError");
+        onError: (error) => {
+          const message = getApiErrorMessage(
+            error,
+            t("attendance.correctionCreateError"),
+          );
           setServerError(message);
           showError(message);
         },

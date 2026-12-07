@@ -31,6 +31,7 @@ const PROMOTER = { id: "role-promoter", name: "SuperAdminPromoter" };
 interface MutationState {
   assignCalls: number;
   removeCalls: number;
+  actorRolesRequested: boolean;
   lastAssignBody: unknown;
   lastRemoveBody: unknown;
 }
@@ -38,10 +39,12 @@ interface MutationState {
 function installBaseHandlers(
   currentRoles: { id: string; name: string }[],
   availableRoles: { id: string; name: string }[] = [],
+  actorRoles: { id: string; name: string }[] = [],
 ): MutationState {
   const state: MutationState = {
     assignCalls: 0,
     removeCalls: 0,
+    actorRolesRequested: false,
     lastAssignBody: null,
     lastRemoveBody: null,
   };
@@ -52,9 +55,10 @@ function installBaseHandlers(
     http.get(`*/UserRoles/user/${TARGET_USER_ID}`, () =>
       HttpResponse.json(apiSuccess(currentRoles)),
     ),
-    http.get("*/UserRoles/user/actor-1", () =>
-      HttpResponse.json(apiSuccess([])),
-    ),
+    http.get("*/UserRoles/user/actor-1", () => {
+      state.actorRolesRequested = true;
+      return HttpResponse.json(apiSuccess(actorRoles));
+    }),
     http.post(`*/UserRoles/${TARGET_USER_ID}/assign`, async ({ request }) => {
       state.assignCalls += 1;
       state.lastAssignBody = await request.json();
@@ -196,9 +200,10 @@ describe("ManageRolesDialog assignment and removal", () => {
   });
 
   it("removes an unprotected role and toasts success", async () => {
-    const state = installBaseHandlers([OPERATOR, PAYROLL], []);
+    const state = installBaseHandlers([OPERATOR, PAYROLL], [], [OPERATOR]);
     await renderDialog(makeUser({ permissions: [VIEW, DELETE] }));
 
+    expect(state.actorRolesRequested).toBe(true);
     const icon = deleteIconFor("Operator");
     expect(icon).not.toBeNull();
     await userEvent.click(icon!);
@@ -208,8 +213,16 @@ describe("ManageRolesDialog assignment and removal", () => {
     expect(state.lastRemoveBody).toEqual({ roleIds: ["role-operator"] });
   });
 
+  it("hides the removal control for a role the actor does not personally hold", async () => {
+    installBaseHandlers([OPERATOR, PAYROLL], [], [PAYROLL]);
+    await renderDialog(makeUser({ permissions: [VIEW, DELETE] }));
+
+    expect(deleteIconFor("Operator")).toBeNull();
+    expect(deleteIconFor("Payroll")).not.toBeNull();
+  });
+
   it("surfaces the authorization message when removal fails with HTTP 401", async () => {
-    installBaseHandlers([OPERATOR], []);
+    installBaseHandlers([OPERATOR], [], [OPERATOR]);
     let removeCalls = 0;
     server.use(
       http.post(`*/UserRoles/${TARGET_USER_ID}/remove`, () => {
@@ -231,12 +244,61 @@ describe("ManageRolesDialog assignment and removal", () => {
   });
 
   it("omits delete affordances for the protected SuperAdmin and SuperAdminPromoter roles", async () => {
-    installBaseHandlers([SUPER_ADMIN, PROMOTER, OPERATOR], []);
+    installBaseHandlers(
+      [SUPER_ADMIN, PROMOTER, OPERATOR],
+      [],
+      [SUPER_ADMIN, PROMOTER, OPERATOR],
+    );
     await renderDialog(makeUser({ permissions: [VIEW, DELETE] }));
 
     expect(deleteIconFor("SuperAdmin")).toBeNull();
     expect(deleteIconFor("SuperAdminPromoter")).toBeNull();
     expect(deleteIconFor("Operator")).not.toBeNull();
+  });
+
+  it("lets a SuperAdmin remove an ordinary role without fetching the actor scope", async () => {
+    const state = installBaseHandlers([OPERATOR], []);
+    await renderDialog(
+      makeUser({ roles: ["SuperAdmin"], permissions: [VIEW, DELETE] }),
+    );
+
+    expect(state.actorRolesRequested).toBe(false);
+    expect(deleteIconFor("Operator")).not.toBeNull();
+  });
+
+  it("does not expose removal controls when the actor-role scope fails", async () => {
+    installBaseHandlers([OPERATOR], []);
+    server.use(
+      http.get("*/UserRoles/user/actor-1", () =>
+        HttpResponse.json({ message: "boom" }, { status: 500 }),
+      ),
+    );
+    await renderDialog(makeUser({ permissions: [VIEW, DELETE] }));
+
+    expect(await screen.findByText("Failed to load roles.")).toBeInTheDocument();
+    expect(deleteIconFor("Operator")).toBeNull();
+  });
+
+  it("does not expose removal controls while the actor-role scope is loading", async () => {
+    installBaseHandlers([OPERATOR], []);
+    server.use(
+      http.get(
+        "*/UserRoles/user/actor-1",
+        () => new Promise<ReturnType<typeof HttpResponse.json>>(() => {}),
+      ),
+    );
+    await renderWithProviders(
+      <ManageRolesDialog
+        open
+        userId={TARGET_USER_ID}
+        userName={TARGET_USER_NAME}
+        onClose={vi.fn()}
+      />,
+      { user: makeUser({ permissions: [VIEW, DELETE] }) },
+    );
+
+    expect(await screen.findByRole("progressbar")).toBeInTheDocument();
+    expect(screen.queryByText("Operator")).not.toBeInTheDocument();
   });
 
   it("shows no delete affordances when the actor lacks userRoleDelete", async () => {

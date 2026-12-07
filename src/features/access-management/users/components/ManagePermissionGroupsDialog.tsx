@@ -23,6 +23,7 @@ import { getApiErrorMessage } from "../../../../services/api/apiError";
 import { useAuthStore } from "../../../auth/store/authStore";
 import { getAuthenticatedUserId } from "../../../auth/utils/tokenClaims";
 import { useAllPermissionGroups } from "../hooks/useAllPermissionGroups";
+import { useUserEffectivePermissionGroups } from "../hooks/useUserEffectivePermissionGroups";
 import { useUserPermissionGroups } from "../hooks/useUserPermissionGroups";
 import {
   useAddUserPermissionGroups,
@@ -62,7 +63,12 @@ export function ManagePermissionGroupsDialog({
     permissions.rolePermission.userPermissionGroupDelete,
   );
   const actorUserId = useMemo(() => getAuthenticatedUserId(), []);
-  const needsActorScope = !isRoleSuperAdmin && (canAssign || canRemove);
+  // Assignment ownership stays direct-only (the backend Add rule);
+  // removal ownership mirrors the backend Remove rule and therefore
+  // uses the actor's effective groups (direct OR role-derived).
+  const needsAddActorScope = !isRoleSuperAdmin && canAssign;
+  const needsRemoveActorScope = !isRoleSuperAdmin && canRemove;
+  const needsActorScope = needsAddActorScope || needsRemoveActorScope;
   const scopeUnavailable = needsActorScope && !actorUserId;
 
   const {
@@ -77,10 +83,17 @@ export function ManagePermissionGroupsDialog({
   } = useUserPermissionGroups(userId);
   const {
     data: actorGroupsData,
-    isLoading: isLoadingActorScope,
-    isError: isActorScopeError,
+    isLoading: isLoadingAddScope,
+    isError: isAddScopeError,
   } = useUserPermissionGroups(
-    needsActorScope && open ? actorUserId ?? "" : "",
+    needsAddActorScope && open ? actorUserId ?? "" : "",
+  );
+  const {
+    data: actorEffectiveGroupsData,
+    isLoading: isLoadingRemoveScope,
+    isError: isRemoveScopeError,
+  } = useUserEffectivePermissionGroups(
+    needsRemoveActorScope && open ? actorUserId ?? "" : "",
   );
   const addGroups = useAddUserPermissionGroups();
   const removeGroup = useRemoveUserPermissionGroup();
@@ -90,6 +103,9 @@ export function ManagePermissionGroupsDialog({
   const currentKeys = currentGroupsData?.data ?? [];
   const currentSet = new Set(currentKeys);
   const actorKeys = new Set(actorGroupsData?.data ?? []);
+  const actorEffectiveKeys = new Set(
+    (actorEffectiveGroupsData?.data ?? []).map((group) => group.key),
+  );
   const isSuperAdmin = isRoleSuperAdmin;
   const availableToAdd = canAssign
     ? allGroups.filter(
@@ -115,16 +131,17 @@ export function ManagePermissionGroupsDialog({
     if (!canRemove) return false;
     if (isProtectedSuperAdminGroupKey(key)) return false;
     if (isRequired) return false;
-    return isSuperAdmin || actorKeys.has(key);
+    return isSuperAdmin || actorEffectiveKeys.has(key);
   }
 
   // Bulk-removal targets: this user's optional, non-protected groups.
   // The action is offered only when the actor owns EVERY target
-  // through direct membership (the dialog's actor scope) or through
-  // the SuperAdmin role — holding UserPermissionGroup.Delete alone is
-  // never assumed to be enough. The Backend re-validates ownership of
-  // every target before deleting anything; nothing is removed
-  // optimistically before the Backend confirms.
+  // through direct OR role-derived membership (the actor's effective
+  // groups) or through the SuperAdmin role — holding
+  // UserPermissionGroup.Delete alone is never assumed to be enough.
+  // The Backend re-validates ownership of every target before deleting
+  // anything; nothing is removed optimistically before the Backend
+  // confirms.
   const removableCurrent = currentDisplay.filter(
     (group) =>
       !group.isRequired &&
@@ -134,7 +151,9 @@ export function ManagePermissionGroupsDialog({
     canRemove &&
     removableCurrent.length > 0 &&
     (isSuperAdmin ||
-      removableCurrent.every((group) => actorKeys.has(group.key)));
+      removableCurrent.every((group) =>
+        actorEffectiveKeys.has(group.key),
+      ));
 
   function handleToggleAdd(key: string) {
     if (!canAssign) return;
@@ -214,13 +233,17 @@ export function ManagePermissionGroupsDialog({
     addGroups.isPending ||
     removeGroup.isPending ||
     removeAllGroups.isPending;
-  const isLoadingScope = needsActorScope && open && isLoadingActorScope;
+  const isLoadingScope =
+    needsActorScope &&
+    open &&
+    (isLoadingAddScope || isLoadingRemoveScope);
   const isLoading = isLoadingAll || isLoadingCurrent || isLoadingScope;
   const hasQueryError =
     isGroupsError ||
     isCurrentError ||
     scopeUnavailable ||
-    (needsActorScope && open && isActorScopeError);
+    (needsAddActorScope && open && isAddScopeError) ||
+    (needsRemoveActorScope && open && isRemoveScopeError);
 
   function handleClose() {
     setSelectedToAdd([]);

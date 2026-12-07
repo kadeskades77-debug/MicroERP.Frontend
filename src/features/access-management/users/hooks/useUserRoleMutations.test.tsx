@@ -136,3 +136,51 @@ describe.each(cases)("$name mutation contract", ({ hook, endpoint, method }) => 
     expect(invalidateSpy).not.toHaveBeenCalled();
   });
 });
+
+describe("useRemoveUserRoles effective permission groups invalidation", () => {
+  it("invalidates effectivePermissionGroups for the affected user on success", async () => {
+    server.use(
+      http.post(`*/UserRoles/${USER_ID}/remove`, () =>
+        HttpResponse.json(apiSuccess(null)),
+      ),
+    );
+    const { queryClient, Wrapper } = createTestClient();
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+    const { result } = renderHook(() => useRemoveUserRoles(), {
+      wrapper: Wrapper,
+    });
+
+    await result.current.mutateAsync({
+      userId: USER_ID,
+      roleIds: ["role-a"],
+    });
+
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: userKeys.effectivePermissionGroups(USER_ID),
+    });
+  });
+
+  it("does not invalidate effectivePermissionGroups when removal fails", async () => {
+    server.use(
+      http.post(`*/UserRoles/${USER_ID}/remove`, () =>
+        HttpResponse.json({ message: "boom" }, { status: 500 }),
+      ),
+    );
+    const { queryClient, Wrapper } = createTestClient();
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+    const { result } = renderHook(() => useRemoveUserRoles(), {
+      wrapper: Wrapper,
+    });
+
+    await expect(
+      result.current.mutateAsync({
+        userId: USER_ID,
+        roleIds: ["role-a"],
+      }),
+    ).rejects.toThrow();
+
+    expect(invalidateSpy).not.toHaveBeenCalledWith({
+      queryKey: userKeys.effectivePermissionGroups(USER_ID),
+    });
+  });
+});

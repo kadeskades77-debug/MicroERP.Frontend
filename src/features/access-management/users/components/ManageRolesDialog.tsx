@@ -55,7 +55,10 @@ export function ManageRolesDialog({
     permissions.rolePermission.userRoleDelete,
   );
   const actorUserId = useMemo(() => getAuthenticatedUserId(), []);
-  const needsActorScope = !isRoleSuperAdmin && canAssign;
+  // The same actor-role scope serves assignment AND removal: removal is
+  // authorized for non-SuperAdmin actors only for roles they personally
+  // hold.
+  const needsActorScope = !isRoleSuperAdmin && (canAssign || canRemove);
 
   const {
     data: userRolesData,
@@ -70,6 +73,7 @@ export function ManageRolesDialog({
   const {
     data: actorRolesData,
     isLoading: isLoadingActorScope,
+    isError: isActorScopeError,
   } = useUserRoles(needsActorScope && open ? actorUserId ?? "" : "");
   const assignRoles = useAssignUserRoles();
   const removeRoles = useRemoveUserRoles();
@@ -141,8 +145,18 @@ export function ManageRolesDialog({
     );
   }
 
+  // Non-SuperAdmin removal is limited to roles the actor personally
+  // holds. While the actor-role scope is loading or failed, fail closed
+  // so an unauthorized removal action is never exposed.
+  function canRemoveRole(roleId: string) {
+    if (!canRemove) return false;
+    if (isSuperAdmin) return true;
+    if (!needsActorScope) return false;
+    return !isActorScopeError && actorRoleIds.has(roleId);
+  }
+
   function handleRemove(roleId: string) {
-    if (!canRemove) return;
+    if (!canRemoveRole(roleId)) return;
     removeRoles.mutate(
       { userId, roleIds: [roleId] },
       {
@@ -200,7 +214,8 @@ export function ManageRolesDialog({
                       color="primary"
                       variant="outlined"
                       onDelete={
-                        canRemove && !isProtectedSuperAdminRoleName(role.name)
+                        canRemoveRole(role.id) &&
+                        !isProtectedSuperAdminRoleName(role.name)
                           ? () => handleRemove(role.id)
                           : undefined
                       }
@@ -233,7 +248,9 @@ export function ManageRolesDialog({
               </Box>
             )}
 
-            {rolesError || availableError ? (
+            {rolesError ||
+            availableError ||
+            (needsActorScope && open && isActorScopeError) ? (
               <Typography variant="body2" sx={{ color: "error.main", py: 2 }}>
                 {t("users.rolesLoadError")}
               </Typography>

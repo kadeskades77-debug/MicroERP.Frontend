@@ -157,7 +157,7 @@ export function LeaveAttachmentsSection({ leaveId, type }: LeaveAttachmentsSecti
     }
 
     if (file.size > 10 * 1024 * 1024) {
-      showError(t("common.fileTooLarge"));
+      showError(t("leaveDocuments.errors.tooLarge"));
       return;
     }
 
@@ -169,7 +169,7 @@ export function LeaveAttachmentsSection({ leaveId, type }: LeaveAttachmentsSecti
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     ];
     if (file.type && !allowedTypes.includes(file.type)) {
-      showError(t("common.invalidFileType"));
+      showError(t("leaveDocuments.errors.unsupportedType"));
       return;
     }
 

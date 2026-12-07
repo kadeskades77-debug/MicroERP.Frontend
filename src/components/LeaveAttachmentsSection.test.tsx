@@ -102,6 +102,7 @@ describe("LeaveAttachmentsSection — rendering", () => {
     await renderSection("regular");
 
     expect(await screen.findByText("policy.pdf")).toBeInTheDocument();
+    expect(document.documentElement.dir).toBe("ltr");
     expect(within(rowFor("policy.pdf")).getByText("PDF")).toBeInTheDocument();
     expect(
       within(rowFor("policy.pdf")).getByText(

@@ -66,6 +66,11 @@ export function useRemoveUserRoles() {
       void queryClient.invalidateQueries({
         queryKey: userKeys.effectivePermissions(variables.userId),
       });
+      // Removing a role also changes the user's role-derived effective
+      // permission groups, so that view must be refreshed too.
+      void queryClient.invalidateQueries({
+        queryKey: userKeys.effectivePermissionGroups(variables.userId),
+      });
     },
   });
 }

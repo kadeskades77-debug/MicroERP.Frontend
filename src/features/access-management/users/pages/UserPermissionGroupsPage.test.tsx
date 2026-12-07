@@ -69,6 +69,7 @@ interface HandlerState {
   catalogRequested: boolean;
   assignedRequested: boolean;
   effectiveRequested: boolean;
+  actorEffectiveRequested: boolean;
   deleteRequests: string[];
   postBody: { userId?: string; permissionGroupKeys?: string[] } | null;
 }
@@ -78,10 +79,12 @@ interface HandlerOptions {
   actorKeys?: string[];
   groups?: typeof catalog;
   effectiveGroups?: EffectivePermissionGroupDto[];
+  actorEffectiveGroups?: EffectivePermissionGroupDto[];
   assignedHandler?: () => JsonHttpResponse;
   catalogHandler?: () => JsonHttpResponse;
   actorHandler?: () => JsonHttpResponse;
   effectiveHandler?: () => JsonHttpResponse | Promise<JsonHttpResponse>;
+  actorEffectiveHandler?: () => JsonHttpResponse | Promise<JsonHttpResponse>;
 }
 
 function installHandlers(options: HandlerOptions = {}): HandlerState {
@@ -89,6 +92,7 @@ function installHandlers(options: HandlerOptions = {}): HandlerState {
     catalogRequested: false,
     assignedRequested: false,
     effectiveRequested: false,
+    actorEffectiveRequested: false,
     deleteRequests: [],
     postBody: null,
   };
@@ -135,6 +139,28 @@ function installHandlers(options: HandlerOptions = {}): HandlerState {
       options.actorHandler
         ? options.actorHandler()
         : HttpResponse.json(apiSuccess(options.actorKeys ?? [])),
+    ),
+    http.get(
+      `*/UserPermission/${ACTOR_ID}/groups/effective`,
+      () => {
+        state.actorEffectiveRequested = true;
+        if (options.actorEffectiveHandler) {
+          return options.actorEffectiveHandler();
+        }
+        const keys = options.actorKeys ?? [];
+        return HttpResponse.json(
+          apiSuccess(
+            options.actorEffectiveGroups ??
+              keys.map((key, index) => ({
+                permissionGroupId: index + 1,
+                key,
+                name:
+                  catalog.find((group) => group.key === key)?.name ?? key,
+                source: "Direct" as const,
+              })),
+          ),
+        );
+      },
     ),
     http.delete(`*/UserPermission/${TARGET_ID}/groups/:key`, ({ params }) => {
       state.deleteRequests.push(String(params.key));
@@ -308,6 +334,7 @@ describe("UserPermissionGroupsPage assignment options (D-1)", () => {
     installHandlers({
       targetKeys: ["Operations"],
       actorHandler: forbidden,
+      actorEffectiveHandler: forbidden,
     });
     await renderPage(
       assignedViewUser([
@@ -381,6 +408,39 @@ describe("UserPermissionGroupsPage assignment and removal flow (D-1)", () => {
     });
     const deleteIcon = chip.querySelector(".MuiChip-deleteIcon");
     expect(deleteIcon).not.toBeNull();
+
+    fireEvent.click(deleteIcon as Element);
+    await waitFor(() =>
+      expect(state.deleteRequests).toContain("Operations"),
+    );
+  });
+
+  it("allows removal when the actor owns the group only through a role", async () => {
+    const state = installHandlers({
+      targetKeys: ["Operations"],
+      actorKeys: [],
+      actorEffectiveGroups: [
+        {
+          permissionGroupId: 1,
+          key: "Operations",
+          name: "Operations",
+          source: "RoleDerived",
+        },
+      ],
+    });
+    await renderPage(
+      assignedViewUser([
+        permissions.rolePermission.userPermissionGroupDelete,
+        permissions.rolePermission.permissionGroupView,
+      ]),
+    );
+
+    const chip = await within(section("Current Groups")).findByRole("button", {
+      name: "Operations — Permissions",
+    });
+    const deleteIcon = chip.querySelector(".MuiChip-deleteIcon");
+    expect(deleteIcon).not.toBeNull();
+    expect(state.actorEffectiveRequested).toBe(true);
 
     fireEvent.click(deleteIcon as Element);
     await waitFor(() =>

@@ -4006,7 +4006,7 @@
         tooLarge:
           "The file is too large. Choose a file of 10 MB or less.",
         unauthorized:
-          "Your session has expired. Sign in again and try the request again.",
+          "Your session has expired. Sign in again and try again.",
         unsupportedType:
           "This file type is not supported. Use PDF, JPG, PNG, DOC, or DOCX.",
         upload:
